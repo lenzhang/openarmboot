@@ -12,6 +12,22 @@ OpenArmBoot 定义了一套硬件无关、非侵入式、具备防无限重启�
 
 ---
 
+## 界面预览
+
+**UEFI 图形启动选择器**（硬件无关 `OpenArmBootPkg`：HiDPI GOP 帧缓冲渲染 + 触控 / 音量键 / USB·Pogo 键盘多模态输入）
+
+![OpenArmBoot UEFI Boot Picker](docs/images/uefi-picker.png)
+
+**macOS 启动磁盘辅助面板**（`apps/macos-startup-disk/` SwiftUI 原生应用：经 `armbootctl --json` 契约执行 Dry-Run 预检 + 读回验证双写，对无守卫系统强制一次性切换）
+
+![macOS Startup Disk companion panel](docs/images/startup-disk-macos.png)
+
+**`armbootctl` CLI 与 Spec 06 启动磁盘参考 TUI**（`tools/startup_disk_tui.py --non-interactive` 真实运行输出：`esp-file` 后端 OABCv1 控制块，一次性切换写入后读回校验通过）
+
+![armbootctl CLI + Spec 06 TUI](docs/images/armbootctl-tui.png)
+
+---
+
 ## 核心特性
 
 - **零侵入式出厂系统共存**：严格保护设备出厂固件分区、Android 动态分区、校准分区（`persist`/EFS）与 A/B 备份槽位（`_b`），所有多系统载荷收敛在独立的 ESP（EFI System Partition）与非出厂数据分区中。

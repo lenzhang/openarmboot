@@ -12,6 +12,22 @@ OpenArmBoot defines a non-invasive, declarative, anti-bootloop-protected multi-O
 
 ---
 
+## UI Preview
+
+**UEFI graphical boot picker** (hardware-agnostic `OpenArmBootPkg`: HiDPI GOP framebuffer rendering + touchscreen / Volume keys / USB·Pogo keyboard multi-modal input)
+
+![OpenArmBoot UEFI Boot Picker](docs/images/uefi-picker.png)
+
+**macOS Startup Disk companion panel** (`apps/macos-startup-disk/` native SwiftUI app: dry-run preflight + read-back-verified double write via the `armbootctl --json` contract; one-shot-only switching for unguarded OSes)
+
+![macOS Startup Disk companion panel](docs/images/startup-disk-macos.png)
+
+**`armbootctl` CLI + Spec 06 Startup Disk reference TUI** (real output from `tools/startup_disk_tui.py --non-interactive`: `esp-file` backend OABCv1 control block, one-shot write verified by fresh read-back)
+
+![armbootctl CLI + Spec 06 TUI](docs/images/armbootctl-tui.png)
+
+---
+
 ## Key Capabilities
 
 - **Zero-Invasive Coexistence with Stock OS**: Preserves OEM firmware partitions, stock Android dynamic partitions, device-unique calibration partitions (`persist`/EFS), and `_b` slots untouched. All alternate OS payloads live inside a dedicated ESP and non-stock storage partitions.
