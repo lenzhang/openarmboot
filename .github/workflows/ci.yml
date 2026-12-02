@@ -27,10 +27,19 @@ jobs:
       - name: Picker state-machine host tests (ASan/UBSan)
         run: make test-picker
 
+      - name: Board BSP backend host tests (generic-uefi-esp + qualcomm-sdam-v2)
+        run: make test-backends
+
+      - name: End-to-end lifecycle conformance suite (multibootctl + picker-sim + TUI)
+        run: make e2e
+
       - name: Validate reference manifests
         run: |
           python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
           python3 tools/multiboot_validate.py examples/multiboot-minimal.toml
+          python3 tools/multiboot_validate.py boards/template/multiboot.example.toml
+          python3 tools/multiboot_validate.py boards/generic-uefi-esp/multiboot.example.toml
+          python3 tools/multiboot_validate.py boards/qualcomm-sdam-v2/multiboot.example.toml
 
       - name: Privacy and Markdown link audit
         run: |
@@ -66,3 +75,21 @@ jobs:
                       raise SystemExit(f"Broken link in {md}: {t}")
           print("Privacy & Markdown link audit: PASS")
           PY
+
+  macos-startup-disk:
+    name: macOS Startup Disk companion (SwiftPM)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build multibootctl CLI test fixture
+        run: make cli
+
+      - name: swift build
+        working-directory: apps/macos-startup-disk
+        run: swift build
+
+      - name: swift test (round-trips against the real multibootctl binary)
+        working-directory: apps/macos-startup-disk
+        run: swift test

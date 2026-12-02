@@ -20,8 +20,11 @@ FREE_OBJ  := $(BUILD_DIR)/omb_core_freestanding.o
 PICKER_SRC := edk2/OpenMultiBootPkg/Library/OpenMultiBootPickerLib/OpenMultiBootPickerLib.c
 PICKER_FREE_OBJ := $(BUILD_DIR)/picker_freestanding.o
 LINK_CHECK_OBJ  := $(BUILD_DIR)/picker_linkcheck.o
+TEST_BACKENDS := $(BUILD_DIR)/test_backends
+PICKER_SIM := $(BUILD_DIR)/picker-sim
+BOARD_SRCS := boards/generic-uefi-esp/omb_esp_backend.c boards/qualcomm-sdam-v2/omb_sdam_backend.c
 
-.PHONY: all lib cli test-c test-picker test-freestanding test-py test clean
+.PHONY: all lib cli test-c test-picker test-backends test-freestanding test-py test-e2e e2e picker-sim test clean
 
 all: lib cli
 
@@ -54,6 +57,19 @@ $(TEST_PICKER): tests/c/test_picker_c11.c $(PICKER_SRC) src/core/omb_core.c incl
 test-picker: $(TEST_PICKER)
 	./$(TEST_PICKER)
 
+# Phase 4 board BSP backend host tests (generic-uefi-esp + qualcomm-sdam-v2).
+$(TEST_BACKENDS): tests/c/test_backends.c $(BOARD_SRCS) $(PICKER_SRC) src/core/omb_core.c include/openmultiboot/*.h | $(BUILD_DIR)
+	$(CC) $(CFLAGS_COMMON) $(CFLAGS_SAN) -Iinclude -Iedk2/OpenMultiBootPkg/Library/OpenMultiBootPickerLib \
+		tests/c/test_backends.c $(BOARD_SRCS) $(PICKER_SRC) src/core/omb_core.c $(LDFLAGS_SAN) -o $@
+
+test-backends: $(TEST_BACKENDS)
+	./$(TEST_BACKENDS)
+
+# Phase 4 host-side picker simulator used by the E2E lifecycle suite.
+$(PICKER_SIM): tools/picker_sim.c $(PICKER_SRC) src/core/omb_core.c include/openmultiboot/*.h | $(BUILD_DIR)
+	$(CC) $(CFLAGS_COMMON) -O2 -Iinclude -Iedk2/OpenMultiBootPkg/Library/OpenMultiBootPickerLib \
+		tools/picker_sim.c $(PICKER_SRC) src/core/omb_core.c -o $@
+
 # Picker freestanding check: -fno-stack-protector is required because the
 # macOS toolchain injects ___stack_chk_fail/___stack_chk_guard into objects
 # with ≥8-byte stack buffers (the 64-byte raw control block); the picker .c
@@ -69,10 +85,20 @@ test-freestanding: src/core/omb_core.c $(PICKER_SRC) include/openmultiboot/*.h |
 	if [ -n "$$UNDEF" ]; then echo "ERROR: freestanding picker object has undefined symbols: $$UNDEF" >&2; exit 1; fi
 	@echo "Freestanding picker C11 compilation & zero-libc symbol check: PASS"
 
-test-py: all $(TEST_C)
+# Python suite: unit + conformance + parity + TUI + E2E lifecycle discovery.
+# Building the backend tests and picker simulator first lets the E2E tests
+# run for real instead of skipping on a missing binary.
+test-py: all $(TEST_C) $(TEST_BACKENDS) $(PICKER_SIM)
 	$(PYTHON3) -m unittest discover -s tests -v
 
-test: test-freestanding test-c test-picker test-py
+picker-sim: $(PICKER_SIM)
+
+test-e2e: all $(TEST_BACKENDS) $(PICKER_SIM)
+	$(PYTHON3) -m unittest discover -s tests/e2e -t . -v
+
+e2e: test-e2e
+
+test: test-freestanding test-c test-picker test-backends test-py
 
 clean:
 	rm -rf $(BUILD_DIR)
