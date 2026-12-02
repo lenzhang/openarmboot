@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+name: OpenMultiBoot Conformance CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  conformance:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Freestanding C11 check, ASan/UBSan C tests, and Python/C parity suite
+        run: make test
+
+      - name: Validate reference manifests
+        run: |
+          python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
+          python3 tools/multiboot_validate.py examples/multiboot-minimal.toml
+
+      - name: Privacy and Markdown link audit
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          root = Path(".")
+          forbidden = [
+              "/" + "Users/",
+              r"\b" + "pri" + "vate/",
+              "/" + "Volumes/",
+              "login" + r"\." + "secret",
+          ]
+          for p in sorted(root.rglob("*")):
+              if any(x in p.parts for x in (".git", "build", "__pycache__")) or not p.is_file():
+                  continue
+              text = p.read_text(encoding="utf-8", errors="replace")
+              for pat in forbidden:
+                  if re.search(pat, text):
+                      raise SystemExit(f"Privacy violation in {p}: matched {pat}")
+
+          link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+          for md in sorted(root.rglob("*.md")):
+              if ".git" in md.parts:
+                  continue
+              for m in link_re.finditer(md.read_text(encoding="utf-8")):
+                  t = m.group(1).strip()
+                  if t.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  part = t.split("#", 1)[0]
+                  if part and not (md.parent / part).resolve().exists():
+                      raise SystemExit(f"Broken link in {md}: {t}")
+          print("Privacy & Markdown link audit: PASS")
+          PY

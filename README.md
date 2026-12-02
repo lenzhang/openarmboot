@@ -70,27 +70,32 @@ flowchart TD
 
 ---
 
-## 参考工具与一致性测试
+## 参考工具、C11 核心库与一致性测试
 
-本仓库内置零第三方依赖的 Python 3.11+ 参考验证工具与全自动一致性测试套件：
+本仓库同时提供**零 libc 依赖的纯独立 C11 核心库 + 原生 `multibootctl` CLI**，以及零第三方依赖的 Python 3.11+ 验证工具与跨语言位精确（Bit-Exact）一致性测试套件：
 
 ```bash
-# 1. 运行完整 v1.0 一致性测试套件
-python3 -m unittest discover -s tests -v
+# 1. 一键运行：独立 C11 编译检查 + ASan/UBSan C11 测试 + 35 项 Python/C 位精确一致性测试
+make test
 
-# 2. 校验多系统引导清单（Schema + 语义不变量）
+# 2. 使用原生 C11 multibootctl（支持 sdam-v2 与 64B OMBCv1 esp-file 后端）
+./build/multibootctl --backend sdam-v2 --mock-byte 0xE3 --mock-guard 0x51 --json status
+./build/multibootctl --backend esp-file --state-file /tmp/control.bin --json next ubuntu
+
+# 3. 校验多系统引导清单（Schema + 语义不变量）
 python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
 python3 tools/multiboot_validate.py examples/multiboot-minimal.toml --json
 
-# 3. 运行 Spec 02 启动控制与防死循环状态机模拟器
+# 4. 运行 Spec 02 启动控制与防死循环状态机模拟器
 python3 tools/bootctl_sim.py flag-apply --old 0x00 --req once-ubuntu
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --usb
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --battery-mv 3450 --usb
 ```
 
-- 校验工具：[`tools/multiboot_validate.py`](tools/multiboot_validate.py)
-- 协议参考实现与状态机模拟器：[`tools/bootctl_sim.py`](tools/bootctl_sim.py)
-- 自动化一致性测试：[`tests/test_conformance_v1.py`](tests/test_conformance_v1.py)
+- 纯独立 C11 核心头文件：[`include/openmultiboot/bootflag.h`](include/openmultiboot/bootflag.h) · [`bootguard.h`](include/openmultiboot/bootguard.h) · [`ombc_v1.h`](include/openmultiboot/ombc_v1.h) · [`manifest.h`](include/openmultiboot/manifest.h)
+- C11 参考库与 CLI：[`src/core/omb_core.c`](src/core/omb_core.c) · [`src/multibootctl/multibootctl.c`](src/multibootctl/multibootctl.c) · [`Makefile`](Makefile)
+- Python 校验器与模拟器：[`tools/multiboot_validate.py`](tools/multiboot_validate.py) · [`tools/bootctl_sim.py`](tools/bootctl_sim.py)
+- 自动化一致性测试：[`tests/c/test_core_c11.c`](tests/c/test_core_c11.c) · [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py) · [`tests/test_c_parity.py`](tests/test_c_parity.py)
 - 清单示例：[`examples/multiboot-arm64-tablet.toml`](examples/multiboot-arm64-tablet.toml) · [`examples/multiboot-minimal.toml`](examples/multiboot-minimal.toml)
 
 ---

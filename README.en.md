@@ -70,27 +70,32 @@ Written in RFC 2119 style (`MUST` / `SHOULD` / `MAY`), Chinese-primary with bili
 
 ---
 
-## Reference Tooling & Conformance Suite
+## Reference C11 Core Library, Tooling & Conformance Suite
 
-Zero-dependency Python 3.11+ validator, Spec 02 reference state machine, and automated conformance tests:
+Ships both a **zero-libc freestanding C11 core library + native `multibootctl` CLI** and zero-dependency Python 3.11+ tooling with cross-language bit-exact parity tests:
 
 ```bash
-# 1. Run full v1.0 conformance test suite
-python3 -m unittest discover -s tests -v
+# 1. Full conformance run: freestanding C11 check + ASan/UBSan C tests + 35 Python/C parity tests
+make test
 
-# 2. Validate manifests against JSON Schema + semantic invariants
+# 2. Exercise native C11 multibootctl (sdam-v2 & 64B OMBCv1 esp-file backends)
+./build/multibootctl --backend sdam-v2 --mock-byte 0xE3 --mock-guard 0x51 --json status
+./build/multibootctl --backend esp-file --state-file /tmp/control.bin --json next ubuntu
+
+# 3. Validate manifests against JSON Schema + semantic invariants
 python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
 python3 tools/multiboot_validate.py examples/multiboot-minimal.toml --json
 
-# 3. Exercise Spec 02 Boot Control & Anti-Bootloop simulator
+# 4. Exercise Spec 02 Boot Control & Anti-Bootloop simulator
 python3 tools/bootctl_sim.py flag-apply --old 0x00 --req once-ubuntu
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --usb
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --battery-mv 3450 --usb
 ```
 
-- Manifest Validator: [`tools/multiboot_validate.py`](tools/multiboot_validate.py)
-- Boot Control & Health Guard Reference Simulator: [`tools/bootctl_sim.py`](tools/bootctl_sim.py)
-- Automated Conformance Tests: [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py)
+- Freestanding C11 Core Headers: [`include/openmultiboot/bootflag.h`](include/openmultiboot/bootflag.h) · [`bootguard.h`](include/openmultiboot/bootguard.h) · [`ombc_v1.h`](include/openmultiboot/ombc_v1.h) · [`manifest.h`](include/openmultiboot/manifest.h)
+- C11 Core Library & CLI: [`src/core/omb_core.c`](src/core/omb_core.c) · [`src/multibootctl/multibootctl.c`](src/multibootctl/multibootctl.c) · [`Makefile`](Makefile)
+- Python Validator & Simulator: [`tools/multiboot_validate.py`](tools/multiboot_validate.py) · [`tools/bootctl_sim.py`](tools/bootctl_sim.py)
+- Automated Conformance Tests: [`tests/c/test_core_c11.c`](tests/c/test_core_c11.c) · [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py) · [`tests/test_c_parity.py`](tests/test_c_parity.py)
 - Reference Manifests: [`examples/multiboot-arm64-tablet.toml`](examples/multiboot-arm64-tablet.toml) · [`examples/multiboot-minimal.toml`](examples/multiboot-minimal.toml)
 
 ---

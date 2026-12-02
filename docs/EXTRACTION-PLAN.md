@@ -44,11 +44,11 @@
 - [x] 发布零依赖 Python 参考校验器（`tools/multiboot_validate.py`）与 Spec 02 全状态机模拟器（`tools/bootctl_sim.py`）
 - [x] 发布自动化一致性测试套件（`tests/test_conformance_v1.py`，100% PASS）
 
-### Phase 2 · `v0.3.0` — Core C Libraries & Host-Tested Picker Extraction
-- [ ] 将 `bootflag.h`、`bootguard_sdam.h` 与 64B `OMBCv1` 控制块合并抽离至 `include/openmultiboot/`（纯 C11 头文件库）
-- [ ] 抽离无堆分配定点图形渲染器 `src/picker/` 及主机端 ASan/UBSan + AArch64 无浮点指令反汇编门禁 CI
-- [ ] 抽离 `src/selector/` 无重定位 AArch64 预启动选择器与 `pack-selector` 工具，实现 100% 主机端二进制单元测试覆盖
-- [ ] 在 GitHub Actions 上线 PR 门禁：`unittest` + C 单元/ASan/UBSan 测试 + 隐私扫描 + Markdown 断链扫描
+### Phase 2 · `v0.3.0` — Core C Libraries & Host-Tested Reference Implementation（核心已完成）
+- [x] 将 `bootflag.h`、`bootguard.h`（含 48 B Decision Record）、64 B `OMBCv1` 控制块（`ombc_v1.h`）与 `manifest.h` 抽离至 `include/openmultiboot/`（零 libc 纯独立 C11 头文件库）
+- [x] 发布纯独立 C11 核心库 `src/core/omb_core.c`（`libopenmultiboot.a`）、原生 C11 `src/multibootctl/multibootctl.c`（支持 `sdam-v2` 与 `esp-file` 后端 + 读回校验 + Spec 04 JSON 输出）与 `Makefile`
+- [x] 上线跨语言位精确一致性测试（`tests/c/test_core_c11.c` ASan/UBSan + `tests/test_c_parity.py` 256×10 穷举比对）与 GitHub Actions CI（`.github/workflows/ci.yml`）
+- [ ] 下一步（`v0.4.0`）：抽离无堆分配定点图形渲染器 `src/picker/` 与无重定位 AArch64 预启动选择器 `src/selector/`
 
 ### Phase 3 · `v0.6.0` — Standalone EDK II Package & Cross-OS `multibootctl`
 - [ ] 发布独立 `OpenMultiBootPkg`（兼容 EDK II / Project Mu），原生解析 `multiboot.toml` 并保持 `unixnu.toml` 兼容发现
