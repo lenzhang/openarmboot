@@ -1,0 +1,28 @@
+# OpenMultiBoot v1.0 Minimal Level 1 Manifest (Generic UEFI ARM64 / x86_64)
+
+version = 1
+
+[boot]
+default = "linux"
+timeout = 3
+picker_mode = "text"
+guard_timeout_sec = 0
+
+[control]
+backend = "uefi-nvram"
+nvram_guid = "4a7c8b2e-91d4-4e5a-8c3f-12a4b6c8d0e2"
+
+[[entry]]
+id = "linux"
+title = "Linux (EFI Stub)"
+type = "linux"
+path = "Payloads/linux/vmlinuz"
+initrd = "Payloads/linux/initrd.img"
+args = "root=LABEL=ROOTFS ro quiet"
+
+[[entry]]
+id = "shutdown"
+title = "Power Off"
+type = "action"
+role = "tool"
+action = "shutdown"

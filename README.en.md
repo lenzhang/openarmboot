@@ -1,0 +1,107 @@
+# OpenMultiBoot
+
+[简体中文](README.md) | [English](README.en.md)
+
+**An industry-standard, hardware-agnostic Multi-OS Bootloader Specification & Reference Toolkit for ARM64 / UEFI / mobile-PC devices.**
+
+OpenMultiBoot defines a non-invasive, declarative, anti-bootloop-protected multi-OS boot architecture and cross-OS switching ABI. Grounded in production engineering proven on real ARM64/SM8750 tablets running Android, macOS, Linux/Ubuntu, Windows ARM64, and a self-contained Maintenance OS side-by-side, OpenMultiBoot standardizes multi-OS booting so device porters, firmware authors, and OS distributions can interoperate safely without risking bricked devices or drained batteries.
+
+---
+
+## Key Capabilities
+
+- **Zero-Invasive Coexistence with Stock OS**: Preserves OEM firmware partitions, stock Android dynamic partitions, device-unique calibration partitions (`persist`/EFS), and `_b` slots untouched. All alternate OS payloads live inside a dedicated ESP and non-stock storage partitions.
+- **Declarative Manifest (`multiboot.toml`)**: Machine-verifiable against [`schema/multiboot.v1.schema.json`](schema/multiboot.v1.schema.json), supporting XNU/Darwin, Linux/EFI stub, generic UEFI loaders, auto-detected or pinned Windows ARM64, stock Android handoff actions, and maintenance/recovery payloads.
+- **Atomic Cross-OS Boot Control ABI**: Cleanly separates **one-shot overrides (`ONE_SHOT`, atomically consumed and read-back verified before OS handoff)** from **persistent defaults (`DEFAULT`)**, over pluggable backends (PMIC SDAM v2 1-byte wire profile, UEFI NVRAM, pstore, or ESP control block) with strict ownership verification and foreign-value refusal.
+- **Two-Layer Anti-Bootloop & Battery-Safe Health Guard**:
+  - **Pre-OS Guard**: Tracks consecutive failed attempts on guarded persistent OS entries. Failure #1 automatically escalates to a verified `rollback` entry; failure #2 (or missing rollback) halts the loop — entering Fastboot/Recovery when USB/key is present, or executing a clean shutdown when unplugged or battery voltage `< 3600 mV` (structurally eliminating overnight bootloop battery drain).
+  - **In-OS Runtime Guard**: Pairs a hardware/hypervisor watchdog, per-CPU liveness checks, and a configurable startup milestone window (default 180 s). Only after the OS proves healthy does it disarm the guard and restore normal restart reason.
+- **Allocation-Free HiDPI Graphical Picker & Multi-Modal Input**: Pure-black linear GOP framebuffer layout, fixed-point integer rendering (`-mno-implicit-float` safe), hardware Volume/Power keys, USB HID keyboard, Pogo/I2C keyboard covers (with mandatory bus teardown and IRQ masking prior to OS handoff), and touchscreen input.
+- **Unified Cross-OS Switcher Contract (`multibootctl`)**: Consistent CLI, structured JSON output, and exit-code contract across macOS (Startup Disk pane), Linux (CLI + systemd health-confirm unit), Android, Windows ARM64, and Maintenance OS.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TD
+    PWR["Power-On / Reset (SoC BootROM -> ABL / Platform Firmware)"] --> SEL["Pre-OS Selector<br/>(Check Recovery Mode / Vol Keys / Read Boot Control ABI)"]
+    SEL -->|"Recovery / Off-Mode Charge / Fail-Safe"| STOCK["Stock OS (Android / OEM OS)<br/>Stock Partitions & _b Slot Untouched"]
+    SEL -->|"Vol-Down or Guard Halt (USB Present)"| FB["Fastboot / Platform Recovery"]
+    SEL -->|"UEFI Leg (Atomic ONE_SHOT Consume<br/>+ Write Decision Record)"| UEFI["UEFI Firmware + OpenMultiBoot Picker<br/>(Parse multiboot.toml + GOP UI)"]
+
+    UEFI -->|"Guarded Persistent Entry"| GUARD["Anti-Bootloop Health Guard<br/>(count=0: Primary | count=1: Auto Rollback<br/>count>=2: Fastboot if USB / Shutdown if Unplugged)"]
+    GUARD -->|"Primary / Rollback"| DARWIN["macOS / Darwin (XNU)"]
+    UEFI -->|"Linux / GRUB / EFI Stub"| LINUX["Linux / Ubuntu"]
+    UEFI -->|"Auto-Detect or Pinned bootmgfw.efi"| WIN["Windows ARM64"]
+    UEFI -->|"Tools Submenu"| MAINT["Maintenance OS / UEFI Shell"]
+    UEFI -->|"Android Action (Write ONE_SHOT + Cold Reset)"| SEL
+
+    DARWIN -->|"Milestone Healthy (180s) -> Disarm<br/>multibootctl / Startup Disk"| CTRL[("Boot Control & Guard Store<br/>PMIC SDAM / UEFI NVRAM / pstore / ESP")]
+    LINUX -->|"systemd health-confirm<br/>multibootctl"| CTRL
+    STOCK -->|"nvmem / multibootctl"| CTRL
+    CTRL -.->|"Read on Next Boot"| SEL
+    CTRL -.->|"Pre-OS Read & Escalate"| GUARD
+```
+
+---
+
+## Supported OS Matrix
+
+| Operating System | Entry `type` | Launch Mechanism | Cross-OS Switcher | Health Guard Policy |
+| --- | --- | --- | --- | --- |
+| **Android / HyperOS (Stock)** | `android` / `action` | Pre-OS selector passthrough to stock kernel; zero writes to stock partitions | `multibootctl` / kernel `nvmem` (never raw SPMI) | Off (managed by stock AVB/BootControl) |
+| **macOS / Darwin (XNU)** | `xnu` | UEFI loader -> kernel collection + ADT/FDT + TrustCache + Initrd | SwiftUI Startup Disk pane + gated sysctl | **Required**: 2-fail rollback/halt + 180 s watchdog milestone |
+| **Linux / Ubuntu** | `linux` / `efi` | Linux EFI Stub or `EFI/ubuntu/grubaa64.efi` / `shimaa64.efi` | `multibootctl` CLI + `systemd` health-confirm unit | Optional (recommended for persistent installs; Vol-Up flip escape) |
+| **Windows ARM64** | `windows` | Auto-scan or explicit volume binding for `\EFI\Microsoft\Boot\bootmgfw.efi` | Graphical picker tile + PowerShell module | Off by default (preserves native WinRE semantics) |
+| **Maintenance OS** | `linux` (`role="maintenance"`) | Self-contained RAM Linux launched from `Tools` submenu | Offline verified backup/restore & GPT audit | Off (volatile RAM recovery image) |
+
+---
+
+## Specification Suite (v1.0)
+
+Written in RFC 2119 style (`MUST` / `SHOULD` / `MAY`), Chinese-primary with bilingual technical headings and canonical English identifiers:
+
+1. **[01 · Architecture & Declarative Manifest](spec/v1.0/01-architecture-and-manifest.md)** — ESP directory contract, zero-invasive partition invariants, `multiboot.toml` specification, and JSON Schema ([`schema/multiboot.v1.schema.json`](schema/multiboot.v1.schema.json)).
+2. **[02 · Boot Control ABI & Anti-Bootloop Health Guard](spec/v1.0/02-boot-control-and-health-guard.md)** — Atomic `ONE_SHOT` consumption, persistent `DEFAULT`, bit-exact PMIC SDAM v2 wire profile, generic 64-byte control block, and formal pre-OS + in-OS anti-bootloop state machine.
+3. **[03 · Graphical Picker UI & Multi-Modal Input](spec/v1.0/03-picker-ui-and-input.md)** — GOP framebuffer layout, allocation-free integer HiDPI rendering, hardware/USB/Pogo/touch input mapping, mandatory teardown before handoff, and silent fast-boot.
+4. **[04 · Cross-OS Switcher API (`multibootctl`)](spec/v1.0/04-cross-os-switcher-api.md)** — Standard CLI subcommands, structured JSON output, exit codes, and OS integration contracts (macOS, Linux, Android, Windows ARM64, Maintenance OS).
+5. **[05 · Security Model & Conformance Certification](spec/v1.0/05-security-and-conformance.md)** — SHA-256 payload integrity, optional Ed25519/AVB signing, stock partition invariants, and Conformance Levels 1 / 2 / 3.
+
+---
+
+## Reference Tooling & Conformance Suite
+
+Zero-dependency Python 3.11+ validator, Spec 02 reference state machine, and automated conformance tests:
+
+```bash
+# 1. Run full v1.0 conformance test suite
+python3 -m unittest discover -s tests -v
+
+# 2. Validate manifests against JSON Schema + semantic invariants
+python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
+python3 tools/multiboot_validate.py examples/multiboot-minimal.toml --json
+
+# 3. Exercise Spec 02 Boot Control & Anti-Bootloop simulator
+python3 tools/bootctl_sim.py flag-apply --old 0x00 --req once-ubuntu
+python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --usb
+python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --battery-mv 3450 --usb
+```
+
+- Manifest Validator: [`tools/multiboot_validate.py`](tools/multiboot_validate.py)
+- Boot Control & Health Guard Reference Simulator: [`tools/bootctl_sim.py`](tools/bootctl_sim.py)
+- Automated Conformance Tests: [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py)
+- Reference Manifests: [`examples/multiboot-arm64-tablet.toml`](examples/multiboot-arm64-tablet.toml) · [`examples/multiboot-minimal.toml`](examples/multiboot-minimal.toml)
+
+---
+
+## Extraction & Release Roadmap
+
+See **[`docs/EXTRACTION-PLAN.md`](docs/EXTRACTION-PLAN.md)** for the Phase 2 engineering plan detailing component extraction from our proven ARM64 reference implementation, SPDX license boundaries, and release milestones (`v0.1.0` -> `v1.0.0`).
+
+---
+
+## License
+
+- Code, tools, schemas, and reference implementations: [**BSD-2-Clause-Patent**](LICENSE) (directly compatible with EDK II / Project Mu / UEFI firmware trees).
+- Specifications and documentation (`spec/`, `docs/`): **CC-BY-4.0** (see [`LICENSE`](LICENSE)).

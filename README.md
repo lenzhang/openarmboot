@@ -1,0 +1,109 @@
+# OpenMultiBoot
+
+[简体中文](README.md) | [English](README.en.md)
+
+**面向 ARM64 / UEFI / 移动计算与平板设备的行业标准多系统引导规范与参考实现。**
+
+OpenMultiBoot 定义了一套硬件无关、非侵入式、具备防无限重启（Anti-Bootloop）保护机制的多操作系统引导架构与跨系统切换协议。本规范源自真机量产级 ARM64/SM8750 平板多系统（Android + macOS + Linux/Ubuntu + Windows ARM64 + Maintenance OS）长期实测工程经验，旨在为手机、平板、掌机、ARM64 PC 与嵌入式 UEFI 设备提供统一、安全、可认证的多系统启动标准。
+
+---
+
+## 核心特性
+
+- **零侵入式出厂系统共存**：严格保护设备出厂固件分区、Android 动态分区、校准分区（`persist`/EFS）与 A/B 备份槽位（`_b`），所有多系统载荷收敛在独立的 ESP（EFI System Partition）与非出厂数据分区中。
+- **声明式引导清单（`multiboot.toml`）**：机器可校验（JSON Schema Draft 2020-12），原生支持 XNU/Darwin、Linux/EFI Stub、UEFI 链式加载、Windows ARM64 自动探测与显式绑定、Android 切换动作及维护恢复系统。
+- **跨系统原子启动控制 ABI**：区分**一次性切换（`ONE_SHOT`，预启动阶段原子消费并回读校验）**与**持久默认系统（`DEFAULT`）**；支持可插拔后端（PMIC SDAM v2 单字节线协议、UEFI NVRAM、pstore、ESP 控制块），内置所有权校验与外来值只读拒写保护。
+- **双层防变砖 / 防电池耗尽健康守卫（Anti-Bootloop Health Guard）**：
+  - **预启动层**：对持久化实验系统计数，1 次失败自动切入已验证的回滚载荷（Rollback）；2 次失败（或无有效回滚）自动终止循环——插入 USB/按键时进入 Fastboot/恢复环境，拔线或低电量（`< 3600 mV`）时直接安全关机，从结构上杜绝夜间死循环烧干电池。
+  - **系统内层**：结合硬件/Hypervisor 看门狗、多核活跃性探测与可配置启动里程碑（默认 180 秒窗口），仅在系统健康就绪后解除守卫并恢复正常重启原因。
+- **无堆分配 HiDPI 图形启动器与多模态输入**：支持纯黑线性帧缓冲（GOP）定点渲染、硬件音量/电源键、USB HID 键盘、Pogo/I2C 磁吸键盘（含强制总线卸载与中断屏蔽交接）以及触控屏操作。
+- **统一跨系统切换接口（`multibootctl`）**：覆盖 macOS 启动磁盘面板、Linux CLI / systemd 健康确认单元、Android 切换器、Windows ARM64 与独立维护系统（Maintenance OS），提供一致的 `--json` 与 `--dry-run` 契约。
+
+---
+
+## 系统架构
+
+```mermaid
+flowchart TD
+    PWR["上电 / 复位 (SoC BootROM -> ABL / 平台固件)"] --> SEL["Pre-OS Selector<br/>(检测恢复模式 / 音量键 / 读取 Boot Control ABI)"]
+    SEL -->|"Recovery / 关机充电 / 缺省安全回退"| STOCK["出厂系统 (Stock Android / OEM OS)<br/>分区 #1..#N 与 _b 槽位零侵入"]
+    SEL -->|"Vol-Down 或 守卫触发(插线)"| FB["Fastboot / 平台恢复模式"]
+    SEL -->|"UEFI 路径 (原子消费 ONE_SHOT<br/>写入 Decision Record)"| UEFI["UEFI 固件 + OpenMultiBoot Picker<br/>(读取 multiboot.toml + GOP 图形选择)"]
+
+    UEFI -->|"选择持久化受保护系统"| GUARD["Anti-Bootloop Health Guard<br/>(count=0: 主系统 | count=1: 自动回滚<br/>count>=2: 插线进 Fastboot / 离电关机)"]
+    GUARD -->|"正常 / 回滚启动"| DARWIN["macOS / Darwin (XNU)"]
+    UEFI -->|"Linux / GRUB / EFI Stub"| LINUX["Linux / Ubuntu"]
+    UEFI -->|"自动发现或显式链式加载 bootmgfw.efi"| WIN["Windows ARM64"]
+    UEFI -->|"Tools 子菜单"| MAINT["Maintenance OS / UEFI Shell"]
+    UEFI -->|"Android 动作项 (写入 ONE_SHOT + 复位)"| SEL
+
+    DARWIN -->|"健康里程碑达成 (180s) -> 解除守卫<br/>multibootctl / Startup Disk"| CTRL[("Boot Control & Guard 存储<br/>PMIC SDAM / UEFI NVRAM / pstore / ESP")]
+    LINUX -->|"systemd health-confirm<br/>multibootctl"| CTRL
+    STOCK -->|"nvmem / multibootctl"| CTRL
+    CTRL -.->|"下次启动读取"| SEL
+    CTRL -.->|"预启动读取与更新"| GUARD
+```
+
+---
+
+## 支持的操作系统矩阵
+
+| 操作系统 | 载荷类型 (`type`) | 启动路径 | 跨系统切换器 | 健康守卫策略 |
+| --- | --- | --- | --- | --- |
+| **Android / HyperOS (Stock)** | `android` / `action` | 预启动选择器直通出厂内核；保留出厂分区与 `_b` 槽位 | `multibootctl` / `nvmem`（禁止裸写 SPMI） | 不启用（由出厂 AVB/BootControl 管理） |
+| **macOS / Darwin (XNU)** | `xnu` | UEFI 加载内核集合 + 设备树（ADT/FDT）+ TrustCache + Initrd | SwiftUI 启动磁盘面板 + 受控 sysctl 写门禁 | **强制支持**：预启动 2 次失败回滚/停机 + 180s 看门狗里程碑 |
+| **Linux / Ubuntu** | `linux` / `efi` | EFI Stub 或 `EFI/ubuntu/grubaa64.efi` / `shimaa64.efi` | `multibootctl` CLI + `systemd` 健康确认服务 | 可选（持久化系统推荐启用；失败可按音量上键一键翻转逃生） |
+| **Windows ARM64** | `windows` | 扫描或显式绑定 `\EFI\Microsoft\Boot\bootmgfw.efi` | 图形选择器磁贴启动 + PowerShell 集成 | 默认不启用（由 WinRE 原生管理，避免语义冲突） |
+| **Maintenance OS** | `linux` (`role="maintenance"`) | 独立自包含内存盘 Linux，位于 `Tools` 子菜单 | 离线备份/恢复、SHA-256 回读校验、GPT 审计 | 不启用（纯内存恢复环境） |
+
+---
+
+## 规范文档套件（v1.0）
+
+本规范采用 RFC 2119 语义（`MUST` / `SHOULD` / `MAY`）编写，中英双语术语对齐：
+
+1. **[01 · 架构与声明式引导清单](spec/v1.0/01-architecture-and-manifest.md)** — ESP 目录契约、零侵入分区不变量、`multiboot.toml` 规范与机器校验 Schema（[`schema/multiboot.v1.schema.json`](schema/multiboot.v1.schema.json)）。
+2. **[02 · 启动控制 ABI 与防死循环健康守卫](spec/v1.0/02-boot-control-and-health-guard.md)** — `ONE_SHOT` 原子消费、`DEFAULT` 持久语义、PMIC SDAM v2 字节级编码、通用 64 字节控制块格式、以及预启动与系统内双层防变砖状态机。
+3. **[03 · 图形启动选择器与多模态输入规范](spec/v1.0/03-picker-ui-and-input.md)** — GOP 帧缓冲布局、HiDPI 定点无浮点渲染、音量/电源/USB/Pogo 键盘与触控映射、强制外设交接卸载与静默快启。
+4. **[04 · 跨系统切换器 API 与集成规范](spec/v1.0/04-cross-os-switcher-api.md)** — 统一 `multibootctl` CLI、结构化 JSON 输出、退出码契约以及 macOS / Linux / Android / Windows / Maintenance OS 平台集成要求。
+5. **[05 · 安全模型与一致性认证体系](spec/v1.0/05-security-and-conformance.md)** — SHA-256 载荷校验、可选 Ed25519 / AVB 信任链、出厂分区不可篡改约束，以及三级一致性认证标准（Level 1 / Level 2 / Level 3）。
+
+---
+
+## 参考工具与一致性测试
+
+本仓库内置零第三方依赖的 Python 3.11+ 参考验证工具与全自动一致性测试套件：
+
+```bash
+# 1. 运行完整 v1.0 一致性测试套件
+python3 -m unittest discover -s tests -v
+
+# 2. 校验多系统引导清单（Schema + 语义不变量）
+python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
+python3 tools/multiboot_validate.py examples/multiboot-minimal.toml --json
+
+# 3. 运行 Spec 02 启动控制与防死循环状态机模拟器
+python3 tools/bootctl_sim.py flag-apply --old 0x00 --req once-ubuntu
+python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --usb
+python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --battery-mv 3450 --usb
+```
+
+- 校验工具：[`tools/multiboot_validate.py`](tools/multiboot_validate.py)
+- 协议参考实现与状态机模拟器：[`tools/bootctl_sim.py`](tools/bootctl_sim.py)
+- 自动化一致性测试：[`tests/test_conformance_v1.py`](tests/test_conformance_v1.py)
+- 清单示例：[`examples/multiboot-arm64-tablet.toml`](examples/multiboot-arm64-tablet.toml) · [`examples/multiboot-minimal.toml`](examples/multiboot-minimal.toml)
+
+---
+
+## 演进路线与解耦发布计划
+
+关于如何将真机验证过的预启动选择器、UEFI 图形菜单、SDAM 驱动与 macOS 启动磁盘应用从现有单板工程平滑抽离并发布为独立可构建产物（`v0.1.0` -> `v1.0.0`），请参阅：
+
+- **[Phase 2 代码抽离、许可证审计与发布路线图](docs/EXTRACTION-PLAN.md)**
+
+---
+
+## 许可证
+
+- 代码、工具、JSON Schema 与参考实现：[**BSD-2-Clause-Patent**](LICENSE)（与 EDK II / Project Mu / UEFI 生态完全兼容）。
+- 规范文档与设计文档（`spec/`、`docs/`）：**CC-BY-4.0**（详见 [`LICENSE`](LICENSE)）。
