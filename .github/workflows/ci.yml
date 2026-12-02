@@ -24,6 +24,9 @@ jobs:
       - name: Freestanding C11 check, ASan/UBSan C tests, and Python/C parity suite
         run: make test
 
+      - name: Picker state-machine host tests (ASan/UBSan)
+        run: make test-picker
+
       - name: Validate reference manifests
         run: |
           python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml

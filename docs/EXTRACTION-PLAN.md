@@ -1,28 +1,28 @@
 # OpenMultiBoot Phase 2 · Extraction, Licensing Audit & Release Roadmap
 
-> 本文档定义将 `UniXNU-piano`（SM8750 平板多系统参考工程）中经实机验证的多系统引导组件平滑抽离、硬件解耦并打包发布为 `OpenMultiBoot` 独立可构建产物（`v0.1.0` -> `v1.0.0`）的完整工程计划。
+> 本文档定义将 Qualcomm-class ARM64 平板多系统参考工程中经实机验证的多系统引导组件平滑抽离、硬件解耦并打包发布为 `OpenMultiBoot` 独立可构建产物（`v0.1.0` -> `v1.0.0`）的完整工程计划。
 
 ---
 
 ## 1. 源组件清点与许可证边界审计 (Component & License Audit)
 
-对参考工程 `UniXNU-piano` 现有代码进行的只读许可证审计确认：**所有多系统引导、图形选择器、预启动控制编解码与切换器核心均为 `BSD-2-Clause-Patent`**，可直接无障碍迁移至 `OpenMultiBoot`，而 GPL-2.0-or-later 的板级内核驱动则严格保留在接口边界之外作为平台适配层。
+对参考工程现有代码进行的只读许可证审计确认：**所有多系统引导、图形选择器、预启动控制编解码与切换器核心均为 `BSD-2-Clause-Patent`**，可直接无障碍迁移至 `OpenMultiBoot`，而 GPL-2.0-or-later 的板级内核驱动则严格保留在接口边界之外作为平台适配层。
 
 | 参考工程组件 | 现有 SPDX 许可证 | 目标路径 (`OpenMultiBoot`) | 解耦重构要点 |
 | --- | --- | --- | --- |
-| `firmware/selector/{bootflag.h,bootguard_sdam.h,selector_fdt.h,selector.c}` | `BSD-2-Clause-Patent` | `src/selector/` | 将 `bootflag.h` 与 `bootguard_sdam.h` 抽离为纯 C99/C11 零依赖公共头文件库 `include/openmultiboot/`；将 SM8750 SPMI MMIO 地址（`0x0C400000`）抽离至 `boards/qcom-sm8750/spmi_platform.h` |
-| `firmware/bootmenu/{apple_picker.*,uefi_picker_glue.*,uefi_picker_disk_detect.*,uefi_picker_record.*,piano_tools_logic.h,pogo_uefi_kb.*}` | `BSD-2-Clause-Patent` | `src/picker/` | 去品牌化重命名为 `omb_picker_*`；保持 `-mno-implicit-float -mgeneral-regs-only` 与零堆分配保证；仅内置中性几何矢量图标，保留 `--icon-dir` 构建期外部覆盖接口 |
-| `firmware/patches/unixnu/0003..0011` (BootFlag / Picker / Pogo / Guard / Tools / Windows Tile) | `BSD-2-Clause-Patent` | `src/uefi-pkg/OpenMultiBootPkg/` | 从针对 `UniXNULib` 的补丁系列演进为独立 EDK II / Project Mu Package (`OpenMultiBootPkg.dec` + `OpenMultiBootDxe.inf`)，同时支持解析 `multiboot.toml` 与兼容 `unixnu.toml` |
-| `tooling/switch/{bootflag.sh,pack-selector.py}` + `tooling/{android,ubuntu}/piano-boot/` | `BSD-2-Clause-Patent` | `src/cli/multibootctl/` & `src/packer/` | 统一升级为符合 [Spec 04](../spec/v1.0/04-cross-os-switcher-api.md) 的 `multibootctl`（支持 `sdam-v2` / `uefi-nvram` / `pstore` / `esp-file` 与 `--json` 输出） |
-| `userland/piano-startup-disk/` (SwiftUI + `StartupDiskCore`) | `BSD-2-Clause-Patent` | `src/switchers/macos-startup-disk/` | 剥离板级硬编码名称，改为读取 `multiboot.toml` + 调用标准 `multibootctl --json`；保留只读 ESP 探测、二次确认与零内置提权设计 |
+| `firmware/selector/{bootflag.h,bootguard_sdam.h,selector_fdt.h,selector.c}` | `BSD-2-Clause-Patent` | `src/selector/` | 将 `bootflag.h` 与 `bootguard_sdam.h` 抽离为纯 C99/C11 零依赖公共头文件库 `include/openmultiboot/`；将平台专用 SPMI MMIO 地址（`0x0C400000`）抽离至 `boards/qcom-arm64-reference/spmi_platform.h` |
+| `firmware/bootmenu/{apple_picker.*,uefi_picker_glue.*,uefi_picker_disk_detect.*,uefi_picker_record.*,tools_logic.h,pogo_uefi_kb.*}` | `BSD-2-Clause-Patent` | `src/picker/` | 去品牌化重命名为 `omb_picker_*`；保持 `-mno-implicit-float -mgeneral-regs-only` 与零堆分配保证；仅内置中性几何矢量图标，保留 `--icon-dir` 构建期外部覆盖接口 |
+| `firmware/patches/xnu/0003..0011` (BootFlag / Picker / Pogo / Guard / Tools / Windows Tile) | `BSD-2-Clause-Patent` | `edk2/OpenMultiBootPkg/` | 从针对 XNU 平台库的补丁系列演进为独立 EDK II / Project Mu Package (`OpenMultiBootPkg.dec`/`.dsc` + CoreLib / PickerLib / App)；清单由平台侧提供解析后的 `struct omb_manifest`（包内暂不含 TOML 解析器） |
+| `tooling/switch/{bootflag.sh,pack-selector.py}` + `tooling/{android,ubuntu}/multiboot-boot/` | `BSD-2-Clause-Patent` | `src/cli/multibootctl/` & `src/packer/` | 统一升级为符合 [Spec 04](../spec/v1.0/04-cross-os-switcher-api.md) 的 `multibootctl`（支持 `sdam-v2` / `uefi-nvram` / `pstore` / `esp-file` 与 `--json` 输出） |
+| `userland/startup-disk/` (SwiftUI + `StartupDiskCore`) | `BSD-2-Clause-Patent` | `src/switchers/macos-startup-disk/` | 剥离板级硬编码名称，改为读取 `multiboot.toml` + 调用标准 `multibootctl --json`；保留只读 ESP 探测、二次确认与零内置提权设计 |
 | XNU 内核看门狗/重启原因守卫（k27 patches `0063`/`0069`/`0080`） | `BSD-2-Clause-Patent` (patches) | `src/os-adapters/xnu-guard/` | 以独立补丁集与策略头文件发布（不夹带 Apple XNU 源码） |
-| `package/PianoDwc3` (macOS sysctl 后端) 等板级 kext | `GPL-2.0-or-later` | **保留在板级 BSP 仓库** | 通过标准 `sysctl` / 字符设备接口契约对接 `multibootctl`，确保 `OpenMultiBoot` 主仓库维持纯粹的 `BSD-2-Clause-Patent` + `CC-BY-4.0` 许可证边界 |
+| `package/Dwc3` (macOS sysctl 后端) 等板级 kext | `GPL-2.0-or-later` | **保留在板级 BSP 仓库** | 通过标准 `sysctl` / 字符设备接口契约对接 `multibootctl`，确保 `OpenMultiBoot` 主仓库维持纯粹的 `BSD-2-Clause-Patent` + `CC-BY-4.0` 许可证边界 |
 
 ---
 
 ## 2. 硬件无关抽象层设计 (Hardware-Agnostic Abstraction)
 
-为使 `OpenMultiBoot` 可直接落地于高通 Snapdragon（SM8550/SM8650/SM8750/X1E）、MediaTek、Apple Silicon Linux、RK3588 与标准 UEFI ARM64/x86_64 PC，Phase 2 引入三组轻量级 C11 平台接口（Board HAL）：
+为使 `OpenMultiBoot` 可直接落地于 Qualcomm-class ARM64 平台、MediaTek、Apple Silicon Linux、RK3588 与标准 UEFI ARM64/x86_64 PC，Phase 2 引入三组轻量级 C11 平台接口（Board HAL）：
 
 1. **`omb_control_ops`（启动控制与守卫后端接口）**：
    - `read_control()` / `write_control_verified()` / `read_guard()` / `write_guard_verified()`
@@ -38,6 +38,16 @@
 
 ## 3. 里程碑与发布路线图 (`v0.1.0` -> `v1.0.0`)
 
+### v0.6.0 交付摘要 (v0.6.0 Release Notes)
+
+Phase 3 `v0.6.0` 已交付三组产物：
+
+1. **独立去品牌化 EDK II Package** [`edk2/OpenMultiBootPkg/`](../edk2/OpenMultiBootPkg/README.md)：`OpenMultiBootPkg.dec`/`.dsc`（BSD-2-Clause-Patent，零厂商标识符）、`OpenMultiBootCoreLib`（包装 `include/openmultiboot/` + `src/core/omb_core.c` 的纯独立 C11 核心）、硬件无关 `OpenMultiBootPickerLib` 状态机、`OpenMultiBootApp` 瘦 UEFI 应用与集成 README；`-mgeneral-regs-only`、零 libc 依赖（由 `nm -u` 独立编译检查强制）。
+2. **主机侧 picker 一致性测试** `tests/c/test_picker_c11.c`：20 个测试函数（ASan/UBSan、mock UI/backend vtable，无需 EDK II 源码树；含专家评审修复后的 10 组回归钉测试），`make test` 现包含 `test-picker`，`test-freestanding` 同时证明 picker 库零 libc。
+3. **跨 OS 启动磁盘配套规范与参考工具**：[Spec 06](../spec/v1.0/06-startup-disk-api.md)（OMB-SPEC-006）与零依赖参考 TUI [`tools/startup_disk_tui.py`](../tools/startup_disk_tui.py)，配套 `tests/test_startup_disk_tui.py`（15 项 conformance 测试，fake `multibootctl` harness）。
+
+测试总量：Python unittest 套件 50 项（既有 35 项 + 新增 15 项 TUI conformance）；C 侧既有核心套件 + 20 个 picker 状态机测试函数，全部运行于 ASan/UBSan；CI 新增显式 "Picker state-machine host tests (ASan/UBSan)" 步骤运行 `make test-picker`。
+
 ### Phase 1 · `v0.1.0` — Standard Foundation（当前已完成）
 - [x] 发布完整五册 RFC-2119 行业标准规范（`spec/v1.0/01..05`）
 - [x] 发布机器校验 `schema/multiboot.v1.schema.json` 与参考多系统清单
@@ -48,13 +58,16 @@
 - [x] 将 `bootflag.h`、`bootguard.h`（含 48 B Decision Record）、64 B `OMBCv1` 控制块（`ombc_v1.h`）与 `manifest.h` 抽离至 `include/openmultiboot/`（零 libc 纯独立 C11 头文件库）
 - [x] 发布纯独立 C11 核心库 `src/core/omb_core.c`（`libopenmultiboot.a`）、原生 C11 `src/multibootctl/multibootctl.c`（支持 `sdam-v2` 与 `esp-file` 后端 + 读回校验 + Spec 04 JSON 输出）与 `Makefile`
 - [x] 上线跨语言位精确一致性测试（`tests/c/test_core_c11.c` ASan/UBSan + `tests/test_c_parity.py` 256×10 穷举比对）与 GitHub Actions CI（`.github/workflows/ci.yml`）
-- [ ] 下一步（`v0.4.0`）：抽离无堆分配定点图形渲染器 `src/picker/` 与无重定位 AArch64 预启动选择器 `src/selector/`
+- [ ] 下一步（`v0.4.0`）：抽离无堆分配定点图形渲染器 `src/picker/` 与无重定位 AArch64 预启动选择器 `src/selector/`；其中图形选择器渲染器抽离已被 Phase 3 先行落地的硬件无关选择器状态机（`OpenMultiBootPickerLib`，随 EDK II Package 发布）取代，渲染器本体抽离与 Phase 4 前置并列，仍为后续工作
 
-### Phase 3 · `v0.6.0` — Standalone EDK II Package & Cross-OS `multibootctl`
-- [ ] 发布独立 `OpenMultiBootPkg`（兼容 EDK II / Project Mu），原生解析 `multiboot.toml` 并保持 `unixnu.toml` 兼容发现
+### Phase 3 · `v0.6.0` — Standalone EDK II Package & Cross-OS Startup Disk Companion（已完成核心交付）
+- [x] 发布独立去品牌化 `OpenMultiBootPkg`（EDK II / Project Mu 兼容骨架）：`OpenMultiBootCoreLib` 包装纯独立 C11 核心、硬件无关 `OpenMultiBootPickerLib` 状态机（`OMB_UI_OPS`/`OMB_BACKEND_OPS` 双 vtable 解耦，严格一次性消费、`0x00→0x51→0x56→0x58` 防死循环提交先于 `LoadImage/StartImage`、低电 `< 3600 mV` 安全关机覆写）、`OpenMultiBootApp` 应用与集成 README；清单由平台侧提供解析后的 `multiboot.toml` 结构（包内暂不含 TOML 解析器）
+- [x] 主机侧 `tests/c/test_picker_c11.c` ASan/UBSan 状态机一致性测试（20 组场景：含 `0x51→0x56→0x58` 防死循环升级链与低电关机覆写、OMBCv1 缺失/损坏严格拒绝、SDAM v2 flavor 往返、守卫提交先于启动，以及针对独立专家评审修复项的 10 组回归钉测试——外来/损坏单元零写入、清单默认回退、动作项一次性自动分发、手动确认凌驾预武装停机、TICK 不取消倒计时、SDAM 外来守卫字节拒写、守卫提交失败永不启动、消费写失败回退默认、槽位释放与会话中和）接入 `make test` 与 CI
+- [x] 发布 [Spec 06 · 跨 OS 启动磁盘辅助面板规范](../spec/v1.0/06-startup-disk-api.md)（权限分离、`multibootctl --json` JSON IPC 契约、强制 Dry-Run + 读回验证、退出码 0..5 UI 行为契约、macOS / Linux / Windows 集成指南）与零依赖参考 TUI [`tools/startup_disk_tui.py`](../tools/startup_disk_tui.py)（交互式 + `--non-interactive` 脚本模式，15 项 conformance 测试）
 - [ ] 发布跨平台 `multibootctl`（Linux/Android/macOS/Windows ARM64）与 `systemd` 健康确认模板包（`.deb` / Magisk `.zip` / `.pkg`）
-- [ ] 抽离去品牌化 macOS SwiftUI `OpenMultiBoot Startup Disk.app` 并补充单元测试
-- [ ] 提供首个参考板级支持包 `boards/qcom-sm8750-reference/` 与 QEMU `virt` ARM64 自动化端到端启动测试（无需真机即可在 CI 验证完整 Level 2/3 流程）
+- [ ] 抽离去品牌化 macOS SwiftUI `OpenMultiBoot Startup Disk.app` 并补充单元测试（`v0.6.0` 先交付 Spec 06 契约 + Python 参考 TUI）
+- [ ] 提供首个参考板级支持包 `boards/qcom-arm64-reference/` 与 QEMU `virt` ARM64 自动化端到端启动测试（无需真机即可在 CI 验证完整 Level 2/3 流程）
+- 下一步：上述三项未交付内容（跨平台 `multibootctl` 产物包、SwiftUI 启动磁盘应用、板级 BSP + QEMU 端到端启动测试）为 Phase 4 `v1.0.0` Level 3 全量实机认证的前置条件，须在 GA 之前落地。
 
 ### Phase 4 · `v1.0.0` — Production GA & Conformance Certification
 - [ ] 完成至少 2 款不同硬件平台（1 款 Qualcomm ARM64 平板 + 1 款标准 UEFI ARM64/QEMU 平台）的 Level 3 全量实机认证报告

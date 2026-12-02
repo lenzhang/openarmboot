@@ -4,7 +4,7 @@
 
 **面向 ARM64 / UEFI / 移动计算与平板设备的行业标准多系统引导规范与参考实现。**
 
-OpenMultiBoot 定义了一套硬件无关、非侵入式、具备防无限重启（Anti-Bootloop）保护机制的多操作系统引导架构与跨系统切换协议。本规范源自真机量产级 ARM64/SM8750 平板多系统（Android + macOS + Linux/Ubuntu + Windows ARM64 + Maintenance OS）长期实测工程经验，旨在为手机、平板、掌机、ARM64 PC 与嵌入式 UEFI 设备提供统一、安全、可认证的多系统启动标准。
+OpenMultiBoot 定义了一套硬件无关、非侵入式、具备防无限重启（Anti-Bootloop）保护机制的多操作系统引导架构与跨系统切换协议。本规范源自真机量产级 Qualcomm-class ARM64 平板多系统（Android + macOS + Linux/Ubuntu + Windows ARM64 + Maintenance OS）长期实测工程经验，旨在为手机、平板、掌机、ARM64 PC 与嵌入式 UEFI 设备提供统一、安全、可认证的多系统启动标准。
 
 ---
 
@@ -18,6 +18,7 @@ OpenMultiBoot 定义了一套硬件无关、非侵入式、具备防无限重启
   - **系统内层**：结合硬件/Hypervisor 看门狗、多核活跃性探测与可配置启动里程碑（默认 180 秒窗口），仅在系统健康就绪后解除守卫并恢复正常重启原因。
 - **无堆分配 HiDPI 图形启动器与多模态输入**：支持纯黑线性帧缓冲（GOP）定点渲染、硬件音量/电源键、USB HID 键盘、Pogo/I2C 磁吸键盘（含强制总线卸载与中断屏蔽交接）以及触控屏操作。
 - **统一跨系统切换接口（`multibootctl`）**：覆盖 macOS 启动磁盘面板、Linux CLI / systemd 健康确认单元、Android 切换器、Windows ARM64 与独立维护系统（Maintenance OS），提供一致的 `--json` 与 `--dry-run` 契约。
+- **独立 EDK II Package 与跨 OS 启动磁盘辅助面板**：去品牌化 `OpenMultiBootPkg`（硬件无关启动选择器状态机 + 瘦 UEFI 应用，零 libc）与 Spec 06 启动磁盘辅助面板契约及零依赖参考 TUI。
 
 ---
 
@@ -67,6 +68,7 @@ flowchart TD
 3. **[03 · 图形启动选择器与多模态输入规范](spec/v1.0/03-picker-ui-and-input.md)** — GOP 帧缓冲布局、HiDPI 定点无浮点渲染、音量/电源/USB/Pogo 键盘与触控映射、强制外设交接卸载与静默快启。
 4. **[04 · 跨系统切换器 API 与集成规范](spec/v1.0/04-cross-os-switcher-api.md)** — 统一 `multibootctl` CLI、结构化 JSON 输出、退出码契约以及 macOS / Linux / Android / Windows / Maintenance OS 平台集成要求。
 5. **[05 · 安全模型与一致性认证体系](spec/v1.0/05-security-and-conformance.md)** — SHA-256 载荷校验、可选 Ed25519 / AVB 信任链、出厂分区不可篡改约束，以及三级一致性认证标准（Level 1 / Level 2 / Level 3）。
+6. **[06 · 跨 OS 启动磁盘辅助面板规范](spec/v1.0/06-startup-disk-api.md)** — 统一权限分离模型、`multibootctl --json` IPC 契约、Dry-Run 与读回验证双重写入流程、macOS / Linux / Windows 集成指南。
 
 ---
 
@@ -75,7 +77,7 @@ flowchart TD
 本仓库同时提供**零 libc 依赖的纯独立 C11 核心库 + 原生 `multibootctl` CLI**，以及零第三方依赖的 Python 3.11+ 验证工具与跨语言位精确（Bit-Exact）一致性测试套件：
 
 ```bash
-# 1. 一键运行：独立 C11 编译检查 + ASan/UBSan C11 测试 + 35 项 Python/C 位精确一致性测试
+# 1. 一键运行：独立 C11 编译检查 + ASan/UBSan C11 测试（含图形选择器状态机一致性测试）+ 50 项 Python/C 位精确一致性测试
 make test
 
 # 2. 使用原生 C11 multibootctl（支持 sdam-v2 与 64B OMBCv1 esp-file 后端）
@@ -90,12 +92,18 @@ python3 tools/multiboot_validate.py examples/multiboot-minimal.toml --json
 python3 tools/bootctl_sim.py flag-apply --old 0x00 --req once-ubuntu
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --usb
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --battery-mv 3450 --usb
+
+# 5. 运行 Spec 06 启动磁盘辅助面板参考 TUI（交互式；自动化场景可用 --non-interactive 从 stdin 脚本化命令）
+python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin
+printf 'status\nnext ubuntu\n' | python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin --non-interactive
 ```
 
 - 纯独立 C11 核心头文件：[`include/openmultiboot/bootflag.h`](include/openmultiboot/bootflag.h) · [`bootguard.h`](include/openmultiboot/bootguard.h) · [`ombc_v1.h`](include/openmultiboot/ombc_v1.h) · [`manifest.h`](include/openmultiboot/manifest.h)
 - C11 参考库与 CLI：[`src/core/omb_core.c`](src/core/omb_core.c) · [`src/multibootctl/multibootctl.c`](src/multibootctl/multibootctl.c) · [`Makefile`](Makefile)
+- 独立 EDK II Package：[`edk2/OpenMultiBootPkg/README.md`](edk2/OpenMultiBootPkg/README.md)（独立 EDK II Package：`OpenMultiBootPickerLib` 硬件无关启动选择器状态机 + `OpenMultiBootApp` + 集成指南）
 - Python 校验器与模拟器：[`tools/multiboot_validate.py`](tools/multiboot_validate.py) · [`tools/bootctl_sim.py`](tools/bootctl_sim.py)
-- 自动化一致性测试：[`tests/c/test_core_c11.c`](tests/c/test_core_c11.c) · [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py) · [`tests/test_c_parity.py`](tests/test_c_parity.py)
+- 启动磁盘辅助面板参考 TUI：[`tools/startup_disk_tui.py`](tools/startup_disk_tui.py)（Spec 06 零依赖参考实现，支持 `--non-interactive` 脚本模式）
+- 自动化一致性测试：[`tests/c/test_core_c11.c`](tests/c/test_core_c11.c) · [`tests/c/test_picker_c11.c`](tests/c/test_picker_c11.c) · [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py) · [`tests/test_c_parity.py`](tests/test_c_parity.py) · [`tests/test_startup_disk_tui.py`](tests/test_startup_disk_tui.py)
 - 清单示例：[`examples/multiboot-arm64-tablet.toml`](examples/multiboot-arm64-tablet.toml) · [`examples/multiboot-minimal.toml`](examples/multiboot-minimal.toml)
 
 ---
@@ -104,7 +112,9 @@ python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback 
 
 关于如何将真机验证过的预启动选择器、UEFI 图形菜单、SDAM 驱动与 macOS 启动磁盘应用从现有单板工程平滑抽离并发布为独立可构建产物（`v0.1.0` -> `v1.0.0`），请参阅：
 
-- **[Phase 2 代码抽离、许可证审计与发布路线图](docs/EXTRACTION-PLAN.md)**
+Phase 3（`v0.6.0`）核心交付已完成：独立去品牌化 EDK II Package（`edk2/OpenMultiBootPkg/`）、主机侧 picker 状态机一致性测试、Spec 06 跨 OS 启动磁盘辅助面板规范与零依赖参考 TUI；跨平台 `multibootctl` 产物包、SwiftUI 启动磁盘应用与板级 BSP + QEMU 端到端测试仍为后续交付。
+
+- **[代码抽离、许可证审计与发布路线图（Phase 2 · `v0.3.0` → Phase 3 · `v0.6.0`）](docs/EXTRACTION-PLAN.md)**
 
 ---
 

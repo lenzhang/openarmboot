@@ -1,0 +1,27 @@
+## SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+# OpenMultiBootPkg — EDK II / Project Mu package for the OpenMultiBoot
+# (Spec 01/02/03) de-branded, hardware-agnostic UEFI boot picker.
+#
+# No [Guids] or [Pcds] sections: the package is pure library + application
+# glue; the single control-variable GUID is a plain macro header under
+# Include/Guid/ so integrators never depend on registered package GUIDs.
+#
+[Defines]
+  PACKAGE_NAME      = OpenMultiBootPkg
+  PACKAGE_GUID      = 8F4D3A21-5B6C-4E7D-9A0F-2C3D4E5F6A71
+  PACKAGE_VERSION   = 0.6.0
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  ##  @libraryclass  Freestanding OpenMultiBoot core: OMBCv1 64-byte control
+  #                 block, IEEE CRC-32, boot-flag / boot-guard codecs and
+  #                 manifest invariant validation. Zero libc, zero heap.
+  OpenMultiBootCoreLib|Include/Library/OpenMultiBootCoreLib.h
+
+  ##  @libraryclass  Portable, hardware-agnostic UEFI boot picker state
+  #                 machine (Spec 03): poll-based, freestanding C11, all
+  #                 platform I/O injected via OMB_UI_OPS / OMB_BACKEND_OPS.
+  OpenMultiBootPickerLib|Include/Library/OpenMultiBootPickerLib.h

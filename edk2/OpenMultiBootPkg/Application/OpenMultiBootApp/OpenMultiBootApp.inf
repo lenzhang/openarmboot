@@ -1,0 +1,38 @@
+## SPDX-License-Identifier: BSD-2-Clause-Patent
+[Defines]
+  INF_VERSION    = 0x00010005
+  BASE_NAME      = OpenMultiBootApp
+  FILE_GUID      = 3B4C5D6E-7F80-491A-82B3-C4D5E6F7A8B9
+  MODULE_TYPE    = UEFI_APPLICATION
+  VERSION_STRING = 0.6.0
+  ENTRY_POINT    = OmbAppMain
+
+[Sources]
+  OpenMultiBootApp.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  OpenMultiBootPkg/OpenMultiBootPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  DevicePathLib
+  BaseMemoryLib
+  BaseLib
+  PrintLib
+  DebugLib
+  MemoryAllocationLib
+  OpenMultiBootCoreLib
+  OpenMultiBootPickerLib
+
+# No [Guids]: the control-variable GUID is consumed straight from the
+# package's Include/Guid/OpenMultiBootPkgGuid.h macro header.
+
+# The picker/core library TUs are freestanding (zero FP/SIMD); the app is
+# harmless here but keeps the whole module register-clean on AArch64.
+[BuildOptions]
+  AARCH64:*_*_GCC_*_CC_FLAGS = -mgeneral-regs-only
+  X64:*_*_GCC_*_CC_FLAGS = -mgeneral-regs-only

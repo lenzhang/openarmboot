@@ -4,7 +4,7 @@
 
 **An industry-standard, hardware-agnostic Multi-OS Bootloader Specification & Reference Toolkit for ARM64 / UEFI / mobile-PC devices.**
 
-OpenMultiBoot defines a non-invasive, declarative, anti-bootloop-protected multi-OS boot architecture and cross-OS switching ABI. Grounded in production engineering proven on real ARM64/SM8750 tablets running Android, macOS, Linux/Ubuntu, Windows ARM64, and a self-contained Maintenance OS side-by-side, OpenMultiBoot standardizes multi-OS booting so device porters, firmware authors, and OS distributions can interoperate safely without risking bricked devices or drained batteries.
+OpenMultiBoot defines a non-invasive, declarative, anti-bootloop-protected multi-OS boot architecture and cross-OS switching ABI. Grounded in production engineering proven on real Qualcomm-class ARM64 tablets running Android, macOS, Linux/Ubuntu, Windows ARM64, and a self-contained Maintenance OS side-by-side, OpenMultiBoot standardizes multi-OS booting so device porters, firmware authors, and OS distributions can interoperate safely without risking bricked devices or drained batteries.
 
 ---
 
@@ -18,6 +18,7 @@ OpenMultiBoot defines a non-invasive, declarative, anti-bootloop-protected multi
   - **In-OS Runtime Guard**: Pairs a hardware/hypervisor watchdog, per-CPU liveness checks, and a configurable startup milestone window (default 180 s). Only after the OS proves healthy does it disarm the guard and restore normal restart reason.
 - **Allocation-Free HiDPI Graphical Picker & Multi-Modal Input**: Pure-black linear GOP framebuffer layout, fixed-point integer rendering (`-mno-implicit-float` safe), hardware Volume/Power keys, USB HID keyboard, Pogo/I2C keyboard covers (with mandatory bus teardown and IRQ masking prior to OS handoff), and touchscreen input.
 - **Unified Cross-OS Switcher Contract (`multibootctl`)**: Consistent CLI, structured JSON output, and exit-code contract across macOS (Startup Disk pane), Linux (CLI + systemd health-confirm unit), Android, Windows ARM64, and Maintenance OS.
+- **Standalone EDK II Package & Cross-OS Startup Disk Companion**: de-branded, hardware-agnostic `OpenMultiBootPkg` (boot picker state machine + thin UEFI application, zero libc) plus the Spec 06 Startup Disk companion contract and a zero-dependency reference TUI.
 
 ---
 
@@ -67,6 +68,7 @@ Written in RFC 2119 style (`MUST` / `SHOULD` / `MAY`), Chinese-primary with bili
 3. **[03 · Graphical Picker UI & Multi-Modal Input](spec/v1.0/03-picker-ui-and-input.md)** — GOP framebuffer layout, allocation-free integer HiDPI rendering, hardware/USB/Pogo/touch input mapping, mandatory teardown before handoff, and silent fast-boot.
 4. **[04 · Cross-OS Switcher API (`multibootctl`)](spec/v1.0/04-cross-os-switcher-api.md)** — Standard CLI subcommands, structured JSON output, exit codes, and OS integration contracts (macOS, Linux, Android, Windows ARM64, Maintenance OS).
 5. **[05 · Security Model & Conformance Certification](spec/v1.0/05-security-and-conformance.md)** — SHA-256 payload integrity, optional Ed25519/AVB signing, stock partition invariants, and Conformance Levels 1 / 2 / 3.
+6. **[06 · Cross-OS Startup Disk Companion](spec/v1.0/06-startup-disk-api.md)** — Unified privilege-separation model, `multibootctl --json` IPC contract, mandatory dry-run + read-back verification double-write flow, and macOS / Linux / Windows integration guidelines.
 
 ---
 
@@ -75,7 +77,7 @@ Written in RFC 2119 style (`MUST` / `SHOULD` / `MAY`), Chinese-primary with bili
 Ships both a **zero-libc freestanding C11 core library + native `multibootctl` CLI** and zero-dependency Python 3.11+ tooling with cross-language bit-exact parity tests:
 
 ```bash
-# 1. Full conformance run: freestanding C11 check + ASan/UBSan C tests + 35 Python/C parity tests
+# 1. Full conformance run: freestanding C11 check + ASan/UBSan C tests (incl. graphical picker state-machine tests) + 50 Python/C parity tests
 make test
 
 # 2. Exercise native C11 multibootctl (sdam-v2 & 64B OMBCv1 esp-file backends)
@@ -90,19 +92,25 @@ python3 tools/multiboot_validate.py examples/multiboot-minimal.toml --json
 python3 tools/bootctl_sim.py flag-apply --old 0x00 --req once-ubuntu
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --usb
 python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback --battery-mv 3450 --usb
+
+# 5. Run the Spec 06 Startup Disk companion reference TUI (interactive; for automation, use --non-interactive to script commands from stdin)
+python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin
+printf 'status\nnext ubuntu\n' | python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin --non-interactive
 ```
 
 - Freestanding C11 Core Headers: [`include/openmultiboot/bootflag.h`](include/openmultiboot/bootflag.h) · [`bootguard.h`](include/openmultiboot/bootguard.h) · [`ombc_v1.h`](include/openmultiboot/ombc_v1.h) · [`manifest.h`](include/openmultiboot/manifest.h)
 - C11 Core Library & CLI: [`src/core/omb_core.c`](src/core/omb_core.c) · [`src/multibootctl/multibootctl.c`](src/multibootctl/multibootctl.c) · [`Makefile`](Makefile)
+- Standalone EDK II Package: [`edk2/OpenMultiBootPkg/README.md`](edk2/OpenMultiBootPkg/README.md) (standalone EDK II package: `OpenMultiBootPickerLib` hardware-agnostic boot picker state machine + `OpenMultiBootApp` + integration guide)
 - Python Validator & Simulator: [`tools/multiboot_validate.py`](tools/multiboot_validate.py) · [`tools/bootctl_sim.py`](tools/bootctl_sim.py)
-- Automated Conformance Tests: [`tests/c/test_core_c11.c`](tests/c/test_core_c11.c) · [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py) · [`tests/test_c_parity.py`](tests/test_c_parity.py)
+- Startup Disk Companion Reference TUI: [`tools/startup_disk_tui.py`](tools/startup_disk_tui.py) (zero-dependency Spec 06 reference implementation with `--non-interactive` scripted mode)
+- Automated Conformance Tests: [`tests/c/test_core_c11.c`](tests/c/test_core_c11.c) · [`tests/c/test_picker_c11.c`](tests/c/test_picker_c11.c) · [`tests/test_conformance_v1.py`](tests/test_conformance_v1.py) · [`tests/test_c_parity.py`](tests/test_c_parity.py) · [`tests/test_startup_disk_tui.py`](tests/test_startup_disk_tui.py)
 - Reference Manifests: [`examples/multiboot-arm64-tablet.toml`](examples/multiboot-arm64-tablet.toml) · [`examples/multiboot-minimal.toml`](examples/multiboot-minimal.toml)
 
 ---
 
 ## Extraction & Release Roadmap
 
-See **[`docs/EXTRACTION-PLAN.md`](docs/EXTRACTION-PLAN.md)** for the Phase 2 engineering plan detailing component extraction from our proven ARM64 reference implementation, SPDX license boundaries, and release milestones (`v0.1.0` -> `v1.0.0`).
+See **[`docs/EXTRACTION-PLAN.md`](docs/EXTRACTION-PLAN.md)** for the engineering plan detailing component extraction from our proven ARM64 reference implementation, SPDX license boundaries, and release milestones (`v0.1.0` -> `v1.0.0`). Phase 3 (`v0.6.0`) core deliverables are complete: the standalone de-branded EDK II package (`edk2/OpenMultiBootPkg/`), host-side picker state-machine conformance tests, and the Spec 06 cross-OS Startup Disk companion spec with a zero-dependency reference TUI; packaged cross-platform `multibootctl` binaries, the de-branded SwiftUI Startup Disk app, and the reference board BSP + QEMU end-to-end boot test remain as follow-up deliverables ahead of Phase 4.
 
 ---
 
