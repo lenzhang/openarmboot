@@ -12,3 +12,5 @@ out/
 *.swp
 *.swo
 *~
+apps/macos-startup-disk/.build/
+apps/macos-startup-disk/*.xcodeproj

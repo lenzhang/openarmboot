@@ -4,6 +4,8 @@
 
 **面向 ARM64 / UEFI / 移动计算与平板设备的行业标准多系统引导规范与参考实现。**
 
+**当前发布版本：`v1.0.0-rc1`**（Phase 4 · `v1.0.0` GA 候选版；版本历史见 [`CHANGELOG.md`](CHANGELOG.md)）。
+
 OpenMultiBoot 定义了一套硬件无关、非侵入式、具备防无限重启（Anti-Bootloop）保护机制的多操作系统引导架构与跨系统切换协议。本规范源自真机量产级 Qualcomm-class ARM64 平板多系统（Android + macOS + Linux/Ubuntu + Windows ARM64 + Maintenance OS）长期实测工程经验，旨在为手机、平板、掌机、ARM64 PC 与嵌入式 UEFI 设备提供统一、安全、可认证的多系统启动标准。
 
 ---
@@ -19,6 +21,9 @@ OpenMultiBoot 定义了一套硬件无关、非侵入式、具备防无限重启
 - **无堆分配 HiDPI 图形启动器与多模态输入**：支持纯黑线性帧缓冲（GOP）定点渲染、硬件音量/电源键、USB HID 键盘、Pogo/I2C 磁吸键盘（含强制总线卸载与中断屏蔽交接）以及触控屏操作。
 - **统一跨系统切换接口（`multibootctl`）**：覆盖 macOS 启动磁盘面板、Linux CLI / systemd 健康确认单元、Android 切换器、Windows ARM64 与独立维护系统（Maintenance OS），提供一致的 `--json` 与 `--dry-run` 契约。
 - **独立 EDK II Package 与跨 OS 启动磁盘辅助面板**：去品牌化 `OpenMultiBootPkg`（硬件无关启动选择器状态机 + 瘦 UEFI 应用，零 libc）与 Spec 06 启动磁盘辅助面板契约及零依赖参考 TUI。
+- **板级 BSP 集成套件（`boards/`）**：`template` 最小可复制模板 + `generic-uefi-esp` 通用 UEFI ESP 后端 + `qualcomm-sdam-v2` Qualcomm PMIC SDAM v2 后端参考，附集成指南与一致性徽章认证路径。
+- **macOS SwiftUI 启动磁盘辅助面板（`apps/macos-startup-disk/`）**：SwiftPM 原生工程，经 `multibootctl --json` 契约实现只读探测、强制 Dry-Run 与读回验证双重写入。
+- **端到端生命周期一致性套件（`make e2e`）**：`tests/e2e/` 模拟 `ONE_SHOT` 原子消费、`DEFAULT` 持久切换与防死循环守卫升级的完整跨系统生命周期。
 
 ---
 
@@ -96,6 +101,13 @@ python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback 
 # 5. 运行 Spec 06 启动磁盘辅助面板参考 TUI（交互式；自动化场景可用 --non-interactive 从 stdin 脚本化命令）
 python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin
 printf 'status\nnext ubuntu\n' | python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin --non-interactive
+
+# 6. 端到端生命周期一致性套件（ONE_SHOT / DEFAULT / 守卫升级全生命周期模拟）
+make e2e
+
+# 7. 打包发布产物并校验 tarball 完整性（staging + tar.gz + SHA256SUMS + --check）
+scripts/package-release.sh
+scripts/package-release.sh --check
 ```
 
 - 纯独立 C11 核心头文件：[`include/openmultiboot/bootflag.h`](include/openmultiboot/bootflag.h) · [`bootguard.h`](include/openmultiboot/bootguard.h) · [`ombc_v1.h`](include/openmultiboot/ombc_v1.h) · [`manifest.h`](include/openmultiboot/manifest.h)
@@ -108,13 +120,22 @@ printf 'status\nnext ubuntu\n' | python3 tools/startup_disk_tui.py --multibootct
 
 ---
 
+## 板级 BSP 集成套件与配套交付（`v1.0.0-rc1` 新增）
+
+- **板级 BSP 参考集成套件 `boards/`**：[`boards/template/README.md`](boards/template/README.md)（最小模板）· [`boards/generic-uefi-esp/README.md`](boards/generic-uefi-esp/README.md)（通用 UEFI ESP 后端）· [`boards/qualcomm-sdam-v2/README.md`](boards/qualcomm-sdam-v2/README.md)（SDAM v2 后端）；总入口见 [`docs/INTEGRATION-GUIDE.md`](docs/INTEGRATION-GUIDE.md)，一致性认证与徽章见 [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md)。
+- **macOS SwiftUI 启动磁盘辅助面板**：[`apps/macos-startup-disk/README.md`](apps/macos-startup-disk/README.md)（SwiftPM 工程，`multibootctl --json` 客户端）。
+- **端到端生命周期套件**：[`tests/e2e/test_e2e_lifecycle.py`](tests/e2e/test_e2e_lifecycle.py)（经 `make e2e` 运行），模拟契约见 [`docs/E2E-SIM.md`](docs/E2E-SIM.md)。
+- **发布打包与流水线**：`scripts/package-release.sh`（tarball + `SHA256SUMS` + `--check`）与 [`.github/workflows/release.yml`](.github/workflows/release.yml)（`v*` tag 触发发布）。
+
+---
+
 ## 演进路线与解耦发布计划
 
 关于如何将真机验证过的预启动选择器、UEFI 图形菜单、SDAM 驱动与 macOS 启动磁盘应用从现有单板工程平滑抽离并发布为独立可构建产物（`v0.1.0` -> `v1.0.0`），请参阅：
 
-Phase 3（`v0.6.0`）核心交付已完成：独立去品牌化 EDK II Package（`edk2/OpenMultiBootPkg/`）、主机侧 picker 状态机一致性测试、Spec 06 跨 OS 启动磁盘辅助面板规范与零依赖参考 TUI；跨平台 `multibootctl` 产物包、SwiftUI 启动磁盘应用与板级 BSP + QEMU 端到端测试仍为后续交付。
+Phase 4（`v1.0.0-rc1`）交付今日完成：板级 BSP 参考集成套件（`boards/`）、macOS SwiftUI 启动磁盘辅助面板（`apps/macos-startup-disk/`）、端到端生命周期一致性套件（`make e2e`）、发布打包脚本（`scripts/package-release.sh`）与 `v*` tag 发布流水线均已落地，`v1.0.0-rc1` 具备 GA 候选资格。`v1.0.0` GA 遗留项：QEMU `virt` / 真固件端到端启动验证、更多板级 BSP、Level 3 全量实机认证（至少 2 款硬件平台）、线协议/Schema/JSON 契约冻结与带签名 SHA-256 + SBOM 的产物包——按路线图在 GA 前收口。
 
-- **[代码抽离、许可证审计与发布路线图（Phase 2 · `v0.3.0` → Phase 3 · `v0.6.0`）](docs/EXTRACTION-PLAN.md)**
+- **[代码抽离、许可证审计与发布路线图（Phase 2 · `v0.3.0` → Phase 4 · `v1.0.0-rc1`）](docs/EXTRACTION-PLAN.md)**
 
 ---
 

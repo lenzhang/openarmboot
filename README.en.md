@@ -4,6 +4,8 @@
 
 **An industry-standard, hardware-agnostic Multi-OS Bootloader Specification & Reference Toolkit for ARM64 / UEFI / mobile-PC devices.**
 
+**Current release: `v1.0.0-rc1`** (Phase 4 / `v1.0.0` GA candidate; see [`CHANGELOG.en.md`](CHANGELOG.en.md) for the version history).
+
 OpenMultiBoot defines a non-invasive, declarative, anti-bootloop-protected multi-OS boot architecture and cross-OS switching ABI. Grounded in production engineering proven on real Qualcomm-class ARM64 tablets running Android, macOS, Linux/Ubuntu, Windows ARM64, and a self-contained Maintenance OS side-by-side, OpenMultiBoot standardizes multi-OS booting so device porters, firmware authors, and OS distributions can interoperate safely without risking bricked devices or drained batteries.
 
 ---
@@ -19,6 +21,9 @@ OpenMultiBoot defines a non-invasive, declarative, anti-bootloop-protected multi
 - **Allocation-Free HiDPI Graphical Picker & Multi-Modal Input**: Pure-black linear GOP framebuffer layout, fixed-point integer rendering (`-mno-implicit-float` safe), hardware Volume/Power keys, USB HID keyboard, Pogo/I2C keyboard covers (with mandatory bus teardown and IRQ masking prior to OS handoff), and touchscreen input.
 - **Unified Cross-OS Switcher Contract (`multibootctl`)**: Consistent CLI, structured JSON output, and exit-code contract across macOS (Startup Disk pane), Linux (CLI + systemd health-confirm unit), Android, Windows ARM64, and Maintenance OS.
 - **Standalone EDK II Package & Cross-OS Startup Disk Companion**: de-branded, hardware-agnostic `OpenMultiBootPkg` (boot picker state machine + thin UEFI application, zero libc) plus the Spec 06 Startup Disk companion contract and a zero-dependency reference TUI.
+- **Board Support (BSP) Integration Kit (`boards/`)**: `template` minimal copy-ready template + `generic-uefi-esp` generic UEFI ESP backend + `qualcomm-sdam-v2` Qualcomm PMIC SDAM v2 backend references, with an integration guide and conformance-badge certification path.
+- **macOS SwiftUI Startup Disk Companion (`apps/macos-startup-disk/`)**: native SwiftPM project implementing the Spec 06 contract via `multibootctl --json`: read-only probing, mandatory dry-run, and the read-back-verified double-write flow.
+- **End-to-End Lifecycle Conformance Suite (`make e2e`)**: `tests/e2e/` simulates the full cross-OS lifecycle of atomic `ONE_SHOT` consumption, persistent `DEFAULT` switching, and anti-bootloop guard escalation.
 
 ---
 
@@ -96,6 +101,13 @@ python3 tools/bootctl_sim.py guard-sim --sequence fail,fail,fail --has-rollback 
 # 5. Run the Spec 06 Startup Disk companion reference TUI (interactive; for automation, use --non-interactive to script commands from stdin)
 python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin
 printf 'status\nnext ubuntu\n' | python3 tools/startup_disk_tui.py --multibootctl ./build/multibootctl --backend esp-file --state-file /tmp/control.bin --non-interactive
+
+# 6. End-to-end lifecycle conformance suite (ONE_SHOT / DEFAULT / guard-escalation lifecycle simulation)
+make e2e
+
+# 7. Package the release and verify tarball integrity (staging + tar.gz + SHA256SUMS + --check)
+scripts/package-release.sh
+scripts/package-release.sh --check
 ```
 
 - Freestanding C11 Core Headers: [`include/openmultiboot/bootflag.h`](include/openmultiboot/bootflag.h) · [`bootguard.h`](include/openmultiboot/bootguard.h) · [`ombc_v1.h`](include/openmultiboot/ombc_v1.h) · [`manifest.h`](include/openmultiboot/manifest.h)
@@ -108,9 +120,18 @@ printf 'status\nnext ubuntu\n' | python3 tools/startup_disk_tui.py --multibootct
 
 ---
 
+## Board Support (BSP) Kit & Companion Deliverables (new in `v1.0.0-rc1`)
+
+- **Board BSP reference kit `boards/`**: [`boards/template/README.md`](boards/template/README.md) (minimal template) · [`boards/generic-uefi-esp/README.md`](boards/generic-uefi-esp/README.md) (generic UEFI ESP backend) · [`boards/qualcomm-sdam-v2/README.md`](boards/qualcomm-sdam-v2/README.md) (SDAM v2 backend); start with [`docs/INTEGRATION-GUIDE.md`](docs/INTEGRATION-GUIDE.md), conformance certification and badges in [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md).
+- **macOS SwiftUI Startup Disk companion**: [`apps/macos-startup-disk/README.md`](apps/macos-startup-disk/README.md) (SwiftPM project, `multibootctl --json` client).
+- **End-to-end lifecycle suite**: [`tests/e2e/test_e2e_lifecycle.py`](tests/e2e/test_e2e_lifecycle.py) (run via `make e2e`), simulation contract in [`docs/E2E-SIM.md`](docs/E2E-SIM.md).
+- **Release packaging & pipeline**: `scripts/package-release.sh` (tarball + `SHA256SUMS` + `--check`) and [`.github/workflows/release.yml`](.github/workflows/release.yml) (release triggered on `v*` tags).
+
+---
+
 ## Extraction & Release Roadmap
 
-See **[`docs/EXTRACTION-PLAN.md`](docs/EXTRACTION-PLAN.md)** for the engineering plan detailing component extraction from our proven ARM64 reference implementation, SPDX license boundaries, and release milestones (`v0.1.0` -> `v1.0.0`). Phase 3 (`v0.6.0`) core deliverables are complete: the standalone de-branded EDK II package (`edk2/OpenMultiBootPkg/`), host-side picker state-machine conformance tests, and the Spec 06 cross-OS Startup Disk companion spec with a zero-dependency reference TUI; packaged cross-platform `multibootctl` binaries, the de-branded SwiftUI Startup Disk app, and the reference board BSP + QEMU end-to-end boot test remain as follow-up deliverables ahead of Phase 4.
+See **[`docs/EXTRACTION-PLAN.md`](docs/EXTRACTION-PLAN.md)** for the engineering plan detailing component extraction from our proven ARM64 reference implementation, SPDX license boundaries, and release milestones (`v0.1.0` -> `v1.0.0`). Phase 4 (`v1.0.0-rc1`) deliverables landed today: the board BSP reference kit (`boards/`), the macOS SwiftUI Startup Disk companion (`apps/macos-startup-disk/`), the end-to-end lifecycle conformance suite (`make e2e`), the release packaging script (`scripts/package-release.sh`), and the `v*` tag release pipeline — `v1.0.0-rc1` is now GA-candidate ready. Remaining `v1.0.0` GA items: QEMU `virt` / real-firmware end-to-end boot validation, more board BSPs, full Level 3 on-device certification (at least 2 hardware platforms), wire-protocol/schema/JSON-contract freeze, and signed SHA-256 + SBOM artifact packages — all closed out before GA per the roadmap.
 
 ---
 

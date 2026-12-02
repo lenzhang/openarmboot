@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+name: OpenMultiBoot Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  test:
+    name: Conformance tests (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Freestanding C11 check, ASan/UBSan C tests, and Python suites
+        run: make test
+
+      - name: Full Python unittest discovery
+        run: python3 -m unittest discover -s tests -v
+
+  package:
+    name: Package release artifacts (${{ matrix.os }})
+    needs: test
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package release tarball
+        run: scripts/package-release.sh
+
+      - name: Verify package integrity
+        run: scripts/package-release.sh --check
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}
+          path: |
+            dist/openmultiboot-*.tar.gz
+            dist/SHA256SUMS
+
+  release:
+    name: GitHub Release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download packaged artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Conformance report
+        run: |
+          mkdir -p dist
+          {
+            echo "OpenMultiBoot ${GITHUB_REF_NAME} conformance report"
+            echo "===================================================="
+            echo
+            echo "## make test (freestanding C11, ASan/UBSan C suites, Python suites)"
+            make test
+            echo
+            echo "## Manifest validation"
+            python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
+            python3 tools/multiboot_validate.py examples/multiboot-minimal.toml
+          } > dist/CONFORMANCE-REPORT.txt 2>&1
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/**/openmultiboot-*.tar.gz
+            artifacts/**/SHA256SUMS
+            dist/CONFORMANCE-REPORT.txt

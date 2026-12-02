@@ -65,11 +65,21 @@ Phase 3 `v0.6.0` 已交付三组产物：
 - [x] 主机侧 `tests/c/test_picker_c11.c` ASan/UBSan 状态机一致性测试（20 组场景：含 `0x51→0x56→0x58` 防死循环升级链与低电关机覆写、OMBCv1 缺失/损坏严格拒绝、SDAM v2 flavor 往返、守卫提交先于启动，以及针对独立专家评审修复项的 10 组回归钉测试——外来/损坏单元零写入、清单默认回退、动作项一次性自动分发、手动确认凌驾预武装停机、TICK 不取消倒计时、SDAM 外来守卫字节拒写、守卫提交失败永不启动、消费写失败回退默认、槽位释放与会话中和）接入 `make test` 与 CI
 - [x] 发布 [Spec 06 · 跨 OS 启动磁盘辅助面板规范](../spec/v1.0/06-startup-disk-api.md)（权限分离、`multibootctl --json` JSON IPC 契约、强制 Dry-Run + 读回验证、退出码 0..5 UI 行为契约、macOS / Linux / Windows 集成指南）与零依赖参考 TUI [`tools/startup_disk_tui.py`](../tools/startup_disk_tui.py)（交互式 + `--non-interactive` 脚本模式，15 项 conformance 测试）
 - [ ] 发布跨平台 `multibootctl`（Linux/Android/macOS/Windows ARM64）与 `systemd` 健康确认模板包（`.deb` / Magisk `.zip` / `.pkg`）
-- [ ] 抽离去品牌化 macOS SwiftUI `OpenMultiBoot Startup Disk.app` 并补充单元测试（`v0.6.0` 先交付 Spec 06 契约 + Python 参考 TUI）
-- [ ] 提供首个参考板级支持包 `boards/qcom-arm64-reference/` 与 QEMU `virt` ARM64 自动化端到端启动测试（无需真机即可在 CI 验证完整 Level 2/3 流程）
-- 下一步：上述三项未交付内容（跨平台 `multibootctl` 产物包、SwiftUI 启动磁盘应用、板级 BSP + QEMU 端到端启动测试）为 Phase 4 `v1.0.0` Level 3 全量实机认证的前置条件，须在 GA 之前落地。
+- [x] 抽离去品牌化 macOS SwiftUI `OpenMultiBoot Startup Disk.app`（已由 Phase 4 `v1.0.0-rc1` 交付：`apps/macos-startup-disk/` SwiftPM 工程，`multibootctl --json` 客户端；`v0.6.0` 先交付 Spec 06 契约 + Python 参考 TUI）
+- [x] 提供首个参考板级支持包（已由 Phase 4 `v1.0.0-rc1` 交付 `boards/` 集成套件：`template` / `generic-uefi-esp` / `qualcomm-sdam-v2`，取代原单一 `boards/qcom-arm64-reference/` 命名）；QEMU `virt` ARM64 自动化端到端启动测试（无需真机即可在 CI 验证完整 Level 2/3 流程）仍为 GA 遗留项，今日先以模拟生命周期套件（`make e2e`）收口
+- 下一步：剩余未交付内容（跨平台 `multibootctl` 产物包 `.deb` / Magisk `.zip` / `.pkg`、QEMU/真固件端到端启动测试）为 `v1.0.0` Level 3 全量实机认证的前置条件，须在 GA 之前落地；其余前置条件（SwiftUI 启动磁盘应用、板级 BSP 集成套件）已在 `v1.0.0-rc1` 完成。
 
-### Phase 4 · `v1.0.0` — Production GA & Conformance Certification
+### Phase 4 · `v1.0.0-rc1` — Release Packaging & rc1 Readiness（今日已完成）
+- [x] 板级 BSP 参考集成套件 `boards/`：`template` 最小可复制模板、`generic-uefi-esp` 通用 UEFI ESP 后端参考、`qualcomm-sdam-v2` Qualcomm PMIC SDAM v2 后端参考，配套集成指南 `docs/INTEGRATION-GUIDE.md` 与一致性徽章认证文档 `docs/CONFORMANCE.md`
+- [x] 去品牌化 macOS SwiftUI 启动磁盘辅助面板 `apps/macos-startup-disk/`（SwiftPM 工程，按 Spec 06 经 `multibootctl --json` IPC 实现只读探测、Dry-Run 与读回验证双重写入）
+- [x] 端到端生命周期一致性套件 `tests/e2e/test_e2e_lifecycle.py` 与 `make e2e`：模拟 `ONE_SHOT` 原子消费、`DEFAULT` 持久切换、守卫升级链与回退的完整 Level 2/3 生命周期（模拟契约见 `docs/E2E-SIM.md`）
+- [x] 发布打包 `scripts/package-release.sh`：`make clean && make lib cli` 后组装 `dist/openmultiboot-<version>/`（产物 + `spec/`/`schema/`/`tools/`/`examples/`/`boards/`/`docs/`/`apps/` 源码 + 治理文件），产出 `<version>-<os>-<arch>.tar.gz` + `SHA256SUMS`，`--check` 解包校验
+- [x] `v*` tag 触发的 GitHub Actions 发布流水线 `.github/workflows/release.yml`（双 OS 测试与打包 → GitHub Release + `CONFORMANCE-REPORT.txt`）
+- [x] 发布治理文件：`VERSION`（`1.0.0-rc1`）、`CHANGELOG.md` / `CHANGELOG.en.md`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`
+- 下一步：以下 `v1.0.0` GA 收口项（线协议冻结、Level 3 实机认证、签名/SBOM 产物包）以及 QEMU/真固件端到端验证与更多板级 BSP，须在 GA 之前落地。
+
+### Phase 5 · `v1.0.0` — Production GA & Conformance Certification（GA 收口，承接 `v1.0.0-rc1` 之后的遗留项）
+- [ ] QEMU `virt` ARM64 / 真固件端到端启动自动化验证与更多板级 BSP（在 `make e2e` 模拟套件之上补齐无需真机的 CI 全链路验证）
 - [ ] 完成至少 2 款不同硬件平台（1 款 Qualcomm ARM64 平板 + 1 款标准 UEFI ARM64/QEMU 平台）的 Level 3 全量实机认证报告
 - [ ] 冻结 v1.0 线协议、JSON Schema 与 `multibootctl` JSON 输出契约
 - [ ] 发布带签名 SHA-256 校验和与 SBOM 的 GitHub Release 产物包：
