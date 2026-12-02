@@ -1,0 +1,43 @@
+# OpenMultiBoot board BSP metadata template.
+# Copy this file, rename to `board.toml` inside your board directory and fill
+# every <FILL_ME> placeholder. This file describes the BOARD (hardware +
+# control backend wiring); the boot policy lives in `multiboot.toml`.
+# It is not validated by tools/multiboot_validate.py (that validates the
+# boot manifest only); keep it valid TOML for tooling and humans alike.
+
+[board]
+# Human-readable board name, e.g. "myboard-rk3588". <FILL_ME>
+name = "<FILL_ME>"
+# CPU architecture: "aarch64", "x86_64" or "riscv64". <FILL_ME>
+arch = "aarch64"
+# SoC / firmware family, hardware-agnostic label only (no serial numbers).
+platform = "<FILL_ME>"
+
+[control]
+# Control storage flavor:
+#   "ombc-v1"  -> 64-byte OMBCv1 control block (UEFI NVRAM or ESP file).
+#   "sdam-v2"  -> 1-byte boot flag + 1-byte guard inside PMIC SDAM.
+flavor = "ombc-v1"
+# Name of the OMB_BACKEND_OPS implementation this board links against,
+# e.g. "omb_esp_backend", "omb_sdam_backend" or your own board file.
+backend = "<FILL_ME>"
+
+[storage]
+# ESP (FAT32) volume label or GPT partition GUID used to locate the ESP.
+esp_label = "ESP"
+# ESP-relative path of the fixed 64-byte OMBCv1 control region file.
+# MUST be ESP-relative: no drive letter, no '..' traversal segments.
+esp_control_path = "EFI/OpenMultiBoot/ombc.bin"
+# LBA where the fixed control region begins (used by block-level backends).
+control_lba = 0
+
+[guard]
+# Anti-bootloop guard policy (Spec 02). Defaults match the public headers.
+low_batt_threshold_mv = 3600
+guard_timeout_sec = 180
+guard_max_fails = 2
+
+[power]
+# Hook names your board must provide (see omb_backend_template.c):
+# power_off, reboot, enter_fastboot, launch, battery_mv, usb_present.
+battery_probe = "builtin"
