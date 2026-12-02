@@ -1,0 +1,121 @@
+# OpenArmBoot v1.0 Reference Manifest — Multi-OS ARM64 Tablet
+# Demonstrates Level 3 coexistence: macOS (XNU) + Android (Stock) + Ubuntu + Windows ARM64 + Maintenance OS.
+
+version = 1
+
+[device]
+model = "ARM64-Tablet-Reference"
+arch = "aarch64"
+platform = "qcom-sm8750-class"
+
+[boot]
+default = "macos"
+timeout = 6
+picker_mode = "graphical"
+auto_detect_windows = true
+guard_timeout_sec = 180
+guard_max_fails = 2
+low_battery_mv = 3600
+
+[control]
+backend = "sdam-v2"
+sdam_ppid = 113      # 0x071 (SID 0, SDAM 0x7100)
+flag_offset = 73     # 0x49 (Boot Flag v2)
+guard_offset = 74    # 0x4A (Pre-OS Anti-Bootloop Guard)
+
+[kits]
+autoload = false
+
+[[entry]]
+id = "macos"
+title = "macOS (Native)"
+type = "xnu"
+role = "primary"
+path = "Payloads/darwin/kernel.macho"
+adt = "Payloads/darwin/kernel.macho.adt"
+trustcache = "Payloads/darwin/kernel.macho.trustcache"
+initrd = "Payloads/darwin/scratch-data.img"
+args = "data-persist=2 boot-guard=180"
+persistent = true
+guard = "auto"
+rollback_id = "macos-rollback"
+health_milestone = "launchd"
+
+[[entry]]
+id = "macos-rollback"
+title = "macOS (Verified Rollback)"
+type = "xnu"
+role = "rollback"
+path = "Payloads/darwin/rollback/kernel.macho"
+adt = "Payloads/darwin/rollback/kernel.macho.adt"
+trustcache = "Payloads/darwin/rollback/kernel.macho.trustcache"
+initrd = "Payloads/darwin/scratch-data.img"
+args = "data-persist=2 boot-guard=180"
+persistent = true
+guard = "auto"
+health_milestone = "launchd"
+
+[[entry]]
+id = "android"
+title = "Android / Stock OS"
+type = "action"
+role = "primary"
+action = "android"
+
+[[entry]]
+id = "ubuntu"
+title = "Ubuntu ARM64"
+type = "efi"
+role = "primary"
+path = "EFI/ubuntu/grubaa64.efi"
+persistent = true
+guard = "never"
+
+[[entry]]
+id = "windows"
+title = "Windows 11 ARM64"
+type = "windows"
+role = "primary"
+label = "WINESP"
+path = "EFI/Microsoft/Boot/bootmgfw.efi"
+guard = "never"
+
+[[entry]]
+id = "maint-linux"
+title = "Maintenance Linux (RAM)"
+type = "linux"
+role = "maintenance"
+path = "Payloads/maint/Image"
+initrd = "Payloads/maint/initrd.gz"
+dtb = "Payloads/maint/board.dtb"
+args = "console=tty0 rdinit=/init"
+persistent = false
+guard = "never"
+
+[[entry]]
+id = "fastboot"
+title = "Fastboot / Recovery"
+type = "action"
+role = "tool"
+action = "fastboot"
+
+[[entry]]
+id = "tools"
+title = "Tools"
+type = "action"
+role = "tool"
+action = "tools"
+
+[[entry]]
+id = "reset"
+title = "Restart"
+type = "action"
+role = "tool"
+action = "reset"
+
+[[entry]]
+id = "shutdown"
+title = "Power Off"
+type = "action"
+role = "tool"
+action = "shutdown"

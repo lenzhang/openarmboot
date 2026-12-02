@@ -1,6 +1,6 @@
-# OpenMultiBoot Specification 03 · Graphical Picker UI & Multi-Modal Input
+# OpenArmBoot Specification 03 · Graphical Picker UI & Multi-Modal Input
 
-> **规范编号**: OMB-SPEC-003 · **版本**: v1.0 · **状态**: Standard Draft  
+> **规范编号**: OAB-SPEC-003 · **版本**: v1.0 · **状态**: Standard Draft  
 > **关键词约定**: 本文档中的 `MUST`、`MUST NOT`、`REQUIRED`、`SHOULD`、`SHOULD NOT`、`MAY` 均按 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) 解释。
 
 ---
@@ -60,7 +60,7 @@
 - **选项子菜单（Options Submenu）**：`MUST` 至少包含当前配置支持的以下动作：`Fastboot`、`Tools`（内含 Maintenance OS 与 UEFI Shell）、`Shutdown`（关机）、`Restart`（重启）与 `Back`（返回）。若 `Tools` 下无可用项，固件 `SHOULD` 自动隐藏该项。
 - **默认焦点优先级**：
   1. 若存在有效的预启动 Decision Record（见 [Spec 02 §3.3](02-boot-control-and-health-guard.md#33-预启动选择器决策顺序-pre-os-selector-decision-order)），优先聚焦其指定的 OS；
-  2. 否则聚焦 `multiboot.toml` 的 `boot.default`；
+  2. 否则聚焦 `armboot.toml` 的 `boot.default`；
   3. 若默认项当前不可用，按已检测到的首个有效 OS 聚焦；
   4. 若没有任何已检测到的 OS，聚焦于 `Options` 并停止倒计时，无限等待用户输入。
 

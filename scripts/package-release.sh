@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 #
-# OpenMultiBoot release packaging (v1.0.0-rc1).
+# OpenArmBoot release packaging (v1.0.0-rc1).
 #
 # Usage:
-#   scripts/package-release.sh          Build artifacts, stage dist/openmultiboot-<version>/,
-#                                       create dist/openmultiboot-<version>-<os>-<arch>.tar.gz,
+#   scripts/package-release.sh          Build artifacts, stage dist/openarmboot-<version>/,
+#                                       create dist/openarmboot-<version>-<os>-<arch>.tar.gz,
 #                                       and write dist/SHA256SUMS.
 #   scripts/package-release.sh --check  Verify an existing tarball: recorded SHA-256,
 #                                       extraction, key-file checks, VERSION consistency.
@@ -53,8 +53,8 @@ else
     fail "no sha256 tool found (shasum or sha256sum)"
 fi
 
-STAGE_DIR="dist/openmultiboot-$VERSION"
-TARBALL="dist/openmultiboot-$VERSION-$OS-$ARCH.tar.gz"
+STAGE_DIR="dist/openarmboot-$VERSION"
+TARBALL="dist/openarmboot-$VERSION-$OS-$ARCH.tar.gz"
 SUMS="dist/SHA256SUMS"
 
 # ---------------------------------------------------------------------------
@@ -71,16 +71,16 @@ if [ "${1:-}" = "--check" ]; then
     tmpdir="$(mktemp -d)"
     trap 'rm -rf "$tmpdir"' EXIT
     tar -xzf "$TARBALL" -C "$tmpdir"
-    root="$tmpdir/openmultiboot-$VERSION"
+    root="$tmpdir/openarmboot-$VERSION"
 
-    test -f "$root/bin/multibootctl" || fail "bin/multibootctl missing"
-    test -x "$root/bin/multibootctl" || fail "bin/multibootctl not executable"
-    test -f "$root/lib/libopenmultiboot.a" || fail "lib/libopenmultiboot.a missing"
-    for h in bootflag bootguard ombc_v1 manifest; do
-        test -f "$root/include/openmultiboot/$h.h" || fail "include/openmultiboot/$h.h missing"
+    test -f "$root/bin/armbootctl" || fail "bin/armbootctl missing"
+    test -x "$root/bin/armbootctl" || fail "bin/armbootctl not executable"
+    test -f "$root/lib/libopenarmboot.a" || fail "lib/libopenarmboot.a missing"
+    for h in bootflag bootguard oabc_v1 manifest; do
+        test -f "$root/include/openarmboot/$h.h" || fail "include/openarmboot/$h.h missing"
     done
     test -f "$root/spec/v1.0/06-startup-disk-api.md" || fail "spec/v1.0/06-startup-disk-api.md missing"
-    test -f "$root/schema/multiboot.v1.schema.json"  || fail "schema/multiboot.v1.schema.json missing"
+    test -f "$root/schema/armboot.v1.schema.json"  || fail "schema/armboot.v1.schema.json missing"
     test -f "$root/Makefile" || fail "Makefile missing"
     test -f "$root/LICENSE"  || fail "LICENSE missing"
     staged_version="$(head -n 1 "$root/VERSION" | tr -d '[:space:]')"
@@ -100,14 +100,14 @@ fi
 make clean
 make lib cli
 
-test -f build/multibootctl       || fail "build/multibootctl not produced"
-test -f build/libopenmultiboot.a || fail "build/libopenmultiboot.a not produced"
+test -f build/armbootctl       || fail "build/armbootctl not produced"
+test -f build/libopenarmboot.a || fail "build/libopenarmboot.a not produced"
 
 rm -rf "$STAGE_DIR"
-mkdir -p "$STAGE_DIR/bin" "$STAGE_DIR/lib" "$STAGE_DIR/include/openmultiboot"
-cp build/multibootctl       "$STAGE_DIR/bin/multibootctl"
-cp build/libopenmultiboot.a "$STAGE_DIR/lib/libopenmultiboot.a"
-cp include/openmultiboot/*.h "$STAGE_DIR/include/openmultiboot/"
+mkdir -p "$STAGE_DIR/bin" "$STAGE_DIR/lib" "$STAGE_DIR/include/openarmboot"
+cp build/armbootctl       "$STAGE_DIR/bin/armbootctl"
+cp build/libopenarmboot.a "$STAGE_DIR/lib/libopenarmboot.a"
+cp include/openarmboot/*.h "$STAGE_DIR/include/openarmboot/"
 
 cp -R spec   "$STAGE_DIR/spec"
 cp -R schema "$STAGE_DIR/schema"
@@ -153,7 +153,7 @@ for f in README.md README.en.md LICENSE VERSION CHANGELOG.md CHANGELOG.en.md Mak
     cp "$f" "$STAGE_DIR/"
 done
 
-tar -czf "$TARBALL" -C dist "openmultiboot-$VERSION"
+tar -czf "$TARBALL" -C dist "openarmboot-$VERSION"
 ( cd dist && sha256_tool "$(basename "$TARBALL")" > "SHA256SUMS" )
 
 printf 'package-release: staged %s\n' "$STAGE_DIR"

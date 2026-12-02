@@ -1,0 +1,65 @@
+# OpenArmBoot v1.0 example boot manifest for the generic Qualcomm SPMI
+# SDAM v2 backend (1-byte boot flag + 1-byte guard inside a PMIC SDAM).
+# Verify with:
+#   python3 tools/armboot_validate.py boards/qualcomm-sdam-v2/armboot.example.toml
+
+version = 1
+
+[device]
+model = "Qualcomm SPMI Board"
+arch = "aarch64"
+platform = "qualcomm"
+
+[boot]
+default = "ubuntu"
+timeout = 9
+picker_mode = "graphical"
+guard_timeout_sec = 180
+guard_max_fails = 2
+low_battery_mv = 3600
+
+[control]
+backend = "sdam-v2"
+sdam_ppid = 0x071
+flag_offset = 0x49
+guard_offset = 0x4A
+
+[[entry]]
+id = "ubuntu"
+title = "Ubuntu"
+type = "linux"
+path = "Payloads/ubuntu/ubuntu.efi"
+persistent = true
+guard = "auto"
+rollback_id = "rescue"
+health_milestone = "systemd"
+
+[[entry]]
+id = "rescue"
+title = "Rescue System"
+type = "linux"
+role = "rollback"
+path = "Payloads/rescue/rescue.efi"
+persistent = false
+guard = "auto"
+
+[[entry]]
+id = "android"
+title = "Android"
+type = "action"
+role = "primary"
+action = "android"
+
+[[entry]]
+id = "fastboot"
+title = "Fastboot"
+type = "action"
+role = "tool"
+action = "fastboot"
+
+[[entry]]
+id = "shutdown"
+title = "Power Off"
+type = "action"
+role = "tool"
+action = "shutdown"

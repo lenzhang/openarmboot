@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """
-OpenMultiBoot Spec 06 Startup Disk Companion TUI conformance tests.
+OpenArmBoot Spec 06 Startup Disk Companion TUI conformance tests.
 
-Exercises `tools/startup_disk_tui.py` against a FAKE `multibootctl` written at
+Exercises `tools/startup_disk_tui.py` against a FAKE `armbootctl` written at
 test time that emulates the Spec 04 contract subset in-memory:
 
   - state file JSON: {"default": "macos", "once": "none"};
@@ -35,7 +35,7 @@ from tools import startup_disk_tui  # noqa: E402
 TUI_PATH = REPO_ROOT / "tools" / "startup_disk_tui.py"
 
 FAKE_CTL_SOURCE = '''#!/usr/bin/env python3
-"""Fake multibootctl implementing the Spec 04 contract subset for tests."""
+"""Fake armbootctl implementing the Spec 04 contract subset for tests."""
 import json
 import os
 import sys
@@ -103,7 +103,7 @@ def status_payload(state, dry):
 def list_payload(state):
     return {
         "schema_version": 1,
-        "manifest_path": "/EFI/OpenMultiBoot/multiboot.toml",
+        "manifest_path": "/EFI/OpenArmBoot/armboot.toml",
         "default": state.get("default", "macos"),
         "entries": [
             {"id": "macos", "title": "macOS (Native)", "type": "xnu",
@@ -118,7 +118,7 @@ def list_payload(state):
 
 def fail(code, error):
     emit({"schema_version": 1, "ok": False, "error": error})
-    sys.stderr.write("multibootctl: " + error + "\\n")
+    sys.stderr.write("armbootctl: " + error + "\\n")
     return code
 
 
@@ -210,12 +210,12 @@ if __name__ == "__main__":
 
 
 class FakeCtlFixture:
-    """Temporary fake multibootctl + JSON state file + argv side log."""
+    """Temporary fake armbootctl + JSON state file + argv side log."""
 
     def __init__(self, initial_state: dict[str, Any] | None = None) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         tmp = Path(self._tmp.name)
-        self.ctl = tmp / "fake_multibootctl"
+        self.ctl = tmp / "fake_armbootctl"
         self.ctl.write_text(FAKE_CTL_SOURCE, encoding="utf-8")
         os.chmod(self.ctl, 0o755)
         self.state = tmp / "state.json"
@@ -255,7 +255,7 @@ def run_tui(
     cmd = [
         sys.executable,
         str(TUI_PATH),
-        "--multibootctl", str(fixture.ctl),
+        "--armbootctl", str(fixture.ctl),
         "--state-file", str(fixture.state),
         *extra_args,
     ]

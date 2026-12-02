@@ -1,6 +1,6 @@
-# OpenMultiBoot Specification 02 · Boot Control ABI & Anti-Bootloop Health Guard
+# OpenArmBoot Specification 02 · Boot Control ABI & Anti-Bootloop Health Guard
 
-> **规范编号**: OMB-SPEC-002 · **版本**: v1.0 · **状态**: Standard Draft  
+> **规范编号**: OAB-SPEC-002 · **版本**: v1.0 · **状态**: Standard Draft  
 > **关键词约定**: 本文档中的 `MUST`、`MUST NOT`、`REQUIRED`、`SHOULD`、`SHOULD NOT`、`MAY` 均按 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) 解释。
 
 ---
@@ -43,7 +43,7 @@
 | `sdam-v2` | PMIC SDAM 非易失寄存器字节 | Qualcomm ARM64 移动平台（如 SM8750） | OS 内 `MUST` 通过内核 `nvmem` 或受锁 kext sysctl 访问，`MUST NOT` 在用户态裸写 SPMI 寄存器 |
 | `uefi-nvram` | UEFI Runtime Variable (`NV+BS+RT`) | 标准 ARM64/x86_64 UEFI 设备 | 使用标准 64B 控制块 + CRC32C |
 | `pstore` | 持久化保留内存（ramoops/pstore） | 无 NVRAM 写入能力的嵌入式设备 | 使用标准 64B 控制块 + CRC32C，冷掉电场景仅适用于软重启切换 |
-| `esp-file` | ESP 上的定长控制文件（`/EFI/OpenMultiBoot/control.bin`） | 无 PMIC/NVRAM 访问的通用设备 | 使用标准 64B 控制块 + CRC32C + 原子写盘/落盘同步 |
+| `esp-file` | ESP 上的定长控制文件（`/EFI/OpenArmBoot/control.bin`） | 无 PMIC/NVRAM 访问的通用设备 | 使用标准 64B 控制块 + CRC32C + 原子写盘/落盘同步 |
 
 ---
 
@@ -107,7 +107,7 @@
 
 | 偏移 | 长度 | 字段 | 说明 |
 | --- | --- | --- | --- |
-| `0x00` | 8 B | `magic` | ASCII `"OMBCv1\0\0"` (`4F 4D 42 43 76 31 00 00`) |
+| `0x00` | 8 B | `magic` | ASCII `"OABCv1\0\0"` (`4F 4D 42 43 76 31 00 00`) |
 | `0x08` | 2 B | `version` | `1` (`uint16_le`) |
 | `0x0A` | 2 B | `flags` | `bit 0 = USING_ROLLBACK`，`bit 1 = LAST_FAILED`，其余保留为 `0` |
 | `0x0C` | 4 B | `generation` | 单调递增代次计数（每次有效写入 `+1`） |

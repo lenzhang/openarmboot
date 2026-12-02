@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-name: OpenMultiBoot Release
+name: OpenArmBoot Release
 
 on:
   push:
@@ -49,7 +49,7 @@ jobs:
         with:
           name: dist-${{ matrix.os }}
           path: |
-            dist/openmultiboot-*.tar.gz
+            dist/openarmboot-*.tar.gz
             dist/SHA256SUMS
 
   release:
@@ -76,21 +76,21 @@ jobs:
         run: |
           mkdir -p dist
           {
-            echo "OpenMultiBoot ${GITHUB_REF_NAME} conformance report"
+            echo "OpenArmBoot ${GITHUB_REF_NAME} conformance report"
             echo "===================================================="
             echo
             echo "## make test (freestanding C11, ASan/UBSan C suites, Python suites)"
             make test
             echo
             echo "## Manifest validation"
-            python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
-            python3 tools/multiboot_validate.py examples/multiboot-minimal.toml
+            python3 tools/armboot_validate.py examples/armboot-arm64-tablet.toml
+            python3 tools/armboot_validate.py examples/armboot-minimal.toml
           } > dist/CONFORMANCE-REPORT.txt 2>&1
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/**/openmultiboot-*.tar.gz
+            artifacts/**/openarmboot-*.tar.gz
             artifacts/**/SHA256SUMS
             dist/CONFORMANCE-REPORT.txt

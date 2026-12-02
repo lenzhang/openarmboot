@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """
-OpenMultiBoot Phase 4 (WP3) — End-to-End Lifecycle Conformance Suite.
+OpenArmBoot Phase 4 (WP3) — End-to-End Lifecycle Conformance Suite.
 
 Exercises the WHOLE reference stack on a per-test temp directory, in the real
 boot lifecycle order:
 
-  1. Manifest gate      — tools/multiboot_validate.py (Spec 01 schema + semantics)
-  2. Boot control       — native multibootctl (Spec 04) over a real 64-byte
-                          OMBCv1 esp-file control block (write + read-back verify)
-  3. One-shot consume   — picker-sim (OpenMultiBootPickerLib) consumes ONCE
+  1. Manifest gate      — tools/armboot_validate.py (Spec 01 schema + semantics)
+  2. Boot control       — native armbootctl (Spec 04) over a real 64-byte
+                          OABCv1 esp-file control block (write + read-back verify)
+  3. One-shot consume   — picker-sim (OpenArmBootPickerLib) consumes ONCE
                           atomically BEFORE any launch; default boots afterwards
   4. Anti-bootloop      — guard escalation 0x00 -> 0x51 -> 0x56 -> 0x58 and the
                           picker-side guard-commit-before-launch ordering
@@ -20,7 +20,7 @@ boot lifecycle order:
 
 Everything is deterministic: independent temp state files per test, fake
 timestamps inside picker-sim, no sleeps, no network. Binaries are discovered
-via the OMB_MULTIBOOTCTL / OMB_PICKER_SIM env overrides, defaulting to the
+via the OAB_ARMBOOTCTL / OAB_PICKER_SIM env overrides, defaulting to the
 repo build/ directory; missing artifacts skip gracefully.
 
 Run from the repo root:
@@ -42,11 +42,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-VALIDATOR = REPO_ROOT / "tools" / "multiboot_validate.py"
+VALIDATOR = REPO_ROOT / "tools" / "armboot_validate.py"
 TUI = REPO_ROOT / "tools" / "startup_disk_tui.py"
 EXAMPLES = (
-    REPO_ROOT / "examples" / "multiboot-minimal.toml",
-    REPO_ROOT / "examples" / "multiboot-arm64-tablet.toml",
+    REPO_ROOT / "examples" / "armboot-minimal.toml",
+    REPO_ROOT / "examples" / "armboot-arm64-tablet.toml",
 )
 
 PICKER_SIM_COMPILE_CMD = [
@@ -57,10 +57,10 @@ PICKER_SIM_COMPILE_CMD = [
     "-Werror",
     "-pedantic",
     "-Iinclude",
-    "-Iedk2/OpenMultiBootPkg/Library/OpenMultiBootPickerLib",
+    "-Iedk2/OpenArmBootPkg/Library/OpenArmBootPickerLib",
     "tools/picker_sim.c",
-    "edk2/OpenMultiBootPkg/Library/OpenMultiBootPickerLib/OpenMultiBootPickerLib.c",
-    "src/core/omb_core.c",
+    "edk2/OpenArmBootPkg/Library/OpenArmBootPickerLib/OpenArmBootPickerLib.c",
+    "src/core/oab_core.c",
     "-o",
 ]
 
@@ -70,13 +70,13 @@ class TestE2ELifecycle(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        ctl = os.environ.get("OMB_MULTIBOOTCTL") or str(REPO_ROOT / "build" / "multibootctl")
+        ctl = os.environ.get("OAB_ARMBOOTCTL") or str(REPO_ROOT / "build" / "armbootctl")
         if not (os.path.isfile(ctl) and os.access(ctl, os.X_OK)):
             raise unittest.SkipTest("run make cli first")
         cls.ctl_bin = ctl
 
         cls.sim_bin = None
-        sim = os.environ.get("OMB_PICKER_SIM") or str(REPO_ROOT / "build" / "picker-sim")
+        sim = os.environ.get("OAB_PICKER_SIM") or str(REPO_ROOT / "build" / "picker-sim")
         if os.path.isfile(sim) and os.access(sim, os.X_OK):
             cls.sim_bin = sim
         elif shutil.which("cc") is not None:
@@ -94,7 +94,7 @@ class TestE2ELifecycle(unittest.TestCase):
                 cls.sim_bin = str(out)
 
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="omb-e2e-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="oab-e2e-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     # ---- helpers ---------------------------------------------------------
@@ -116,14 +116,14 @@ class TestE2ELifecycle(unittest.TestCase):
 
     def sim(self, *args: str) -> subprocess.CompletedProcess[str]:
         if self.sim_bin is None:
-            self.skipTest("picker-sim unavailable (set OMB_PICKER_SIM or run make)")
+            self.skipTest("picker-sim unavailable (set OAB_PICKER_SIM or run make)")
         return subprocess.run(
             [self.sim_bin, *args], capture_output=True, text=True, check=False
         )
 
     def need_sim(self) -> None:
         if self.sim_bin is None:
-            self.skipTest("picker-sim unavailable (set OMB_PICKER_SIM or build with cc)")
+            self.skipTest("picker-sim unavailable (set OAB_PICKER_SIM or build with cc)")
 
     @staticmethod
     def line_index(lines: list[str], prefix: str) -> int:
@@ -145,7 +145,7 @@ class TestE2ELifecycle(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertIn("[VALID]", proc.stdout)
 
-        good = self.tmp / "multiboot.toml"
+        good = self.tmp / "armboot.toml"
         good.write_text(
             'version = 1\n\n'
             '[boot]\n'
@@ -155,7 +155,7 @@ class TestE2ELifecycle(unittest.TestCase):
             'guard_timeout_sec = 0\n\n'
             '[control]\n'
             'backend = "esp-file"\n'
-            'esp_control_path = "EFI/OpenMultiBoot/control.bin"\n\n'
+            'esp_control_path = "EFI/OpenArmBoot/control.bin"\n\n'
             '[[entry]]\n'
             'id = "linux"\n'
             'title = "Linux (EFI Stub)"\n'
@@ -203,9 +203,9 @@ class TestE2ELifecycle(unittest.TestCase):
         self.assertIn("[INVALID]", proc.stdout)
         self.assertIn("does-not-exist", proc.stderr)
 
-    # ---- 2. multibootctl boot control over esp-file ----------------------
+    # ---- 2. armbootctl boot control over esp-file ----------------------
 
-    def test_02_multibootctl_boot_control_esp(self) -> None:
+    def test_02_armbootctl_boot_control_esp(self) -> None:
         state = self.tmp / "control.bin"
 
         rc, fresh = self.ctl_esp(state, "status")
@@ -400,7 +400,7 @@ class TestE2ELifecycle(unittest.TestCase):
         script = "status\nnext ubuntu\nstatus\nclear-next\nstatus\nquit\n"
         proc = subprocess.run(
             [sys.executable, str(TUI), "--non-interactive",
-             "--multibootctl", self.ctl_bin,
+             "--armbootctl", self.ctl_bin,
              "--backend", "esp-file", "--state-file", str(state)],
             input=script, capture_output=True, text=True, check=False,
         )
@@ -427,7 +427,7 @@ class TestE2ELifecycle(unittest.TestCase):
         corrupt.write_bytes(b"\x41" * 64)
         proc = subprocess.run(
             [sys.executable, str(TUI), "--non-interactive",
-             "--multibootctl", self.ctl_bin,
+             "--armbootctl", self.ctl_bin,
              "--backend", "esp-file", "--state-file", str(corrupt)],
             input="status\nquit\n", capture_output=True, text=True, check=False,
         )
@@ -451,7 +451,7 @@ class TestE2ELifecycle(unittest.TestCase):
         try:
             proc = subprocess.run(
                 [hdiutil, "create", "-size", "4m", "-fs", "FAT32",
-                 "-volname", "OMBE2E", "-o", str(image)],
+                 "-volname", "OABE2E", "-o", str(image)],
                 capture_output=True, text=True, check=False,
             )
             if proc.returncode != 0:

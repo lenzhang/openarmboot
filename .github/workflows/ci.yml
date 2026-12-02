@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-name: OpenMultiBoot Conformance CI
+name: OpenArmBoot Conformance CI
 
 on:
   push:
@@ -30,16 +30,16 @@ jobs:
       - name: Board BSP backend host tests (generic-uefi-esp + qualcomm-sdam-v2)
         run: make test-backends
 
-      - name: End-to-end lifecycle conformance suite (multibootctl + picker-sim + TUI)
+      - name: End-to-end lifecycle conformance suite (armbootctl + picker-sim + TUI)
         run: make e2e
 
       - name: Validate reference manifests
         run: |
-          python3 tools/multiboot_validate.py examples/multiboot-arm64-tablet.toml
-          python3 tools/multiboot_validate.py examples/multiboot-minimal.toml
-          python3 tools/multiboot_validate.py boards/template/multiboot.example.toml
-          python3 tools/multiboot_validate.py boards/generic-uefi-esp/multiboot.example.toml
-          python3 tools/multiboot_validate.py boards/qualcomm-sdam-v2/multiboot.example.toml
+          python3 tools/armboot_validate.py examples/armboot-arm64-tablet.toml
+          python3 tools/armboot_validate.py examples/armboot-minimal.toml
+          python3 tools/armboot_validate.py boards/template/armboot.example.toml
+          python3 tools/armboot_validate.py boards/generic-uefi-esp/armboot.example.toml
+          python3 tools/armboot_validate.py boards/qualcomm-sdam-v2/armboot.example.toml
 
       - name: Privacy and Markdown link audit
         run: |
@@ -83,13 +83,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build multibootctl CLI test fixture
+      - name: Build armbootctl CLI test fixture
         run: make cli
 
       - name: swift build
         working-directory: apps/macos-startup-disk
         run: swift build
 
-      - name: swift test (round-trips against the real multibootctl binary)
+      - name: swift test (round-trips against the real armbootctl binary)
         working-directory: apps/macos-startup-disk
         run: swift test

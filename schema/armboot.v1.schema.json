@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openarmboot.org/schemas/armboot.v1.schema.json",
+  "title": "OpenArmBoot Declarative Boot Manifest v1",
+  "description": "Machine-verifiable JSON Schema for OpenArmBoot v1.0 armboot.toml (and backward-compatible unixnu.toml) boot configuration manifests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "boot", "entry"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Manifest schema version. MUST be 1 for OpenArmBoot v1.x."
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional hardware-agnostic board metadata for diagnostics and manifest matching.",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "arch": {
+          "type": "string",
+          "enum": ["aarch64", "x86_64", "riscv64"]
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "boot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "timeout"],
+      "description": "Global boot picker, timeout, and health guard policy.",
+      "properties": {
+        "default": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Entry ID of the default boot target. MUST match an enabled entry id."
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 300,
+          "description": "-1 = wait indefinitely for input; 0 = silent instant boot; >0 = countdown in seconds (graphical picker MAY cap visible countdown to 9s)."
+        },
+        "picker_mode": {
+          "type": "string",
+          "enum": ["graphical", "text", "silent"],
+          "default": "graphical"
+        },
+        "auto_detect_windows": {
+          "type": "boolean",
+          "default": true,
+          "description": "When true, firmware scans exposed FAT volumes for \\EFI\\Microsoft\\Boot\\bootmgfw.efi."
+        },
+        "guard_timeout_sec": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600,
+          "default": 180,
+          "description": "In-OS health confirmation window in seconds. 0 disables runtime timer; if > 0, MUST be >= 60."
+        },
+        "guard_max_fails": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "default": 2,
+          "description": "Consecutive pre-OS failed attempts before halting to fastboot/shutdown."
+        },
+        "low_battery_mv": {
+          "type": "integer",
+          "minimum": 3000,
+          "maximum": 4200,
+          "default": 3600,
+          "description": "Voltage threshold (mV) below which a tripped guard forces clean shutdown even if USB is connected."
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Cross-OS boot control and health-guard persistent storage backend configuration.",
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": ["sdam-v2", "uefi-nvram", "pstore", "esp-file"],
+          "default": "uefi-nvram"
+        },
+        "sdam_ppid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "PMIC SDAM PPID (e.g. 0x071 = 113 for SM8750 SID 0 SDAM 0x7100)."
+        },
+        "flag_offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "Byte offset of boot flag cell inside SDAM (e.g. 0x49 = 73)."
+        },
+        "guard_offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "Byte offset of pre-OS bootloop guard cell inside SDAM (e.g. 0x4A = 74)."
+        },
+        "nvram_guid": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "esp_control_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      }
+    },
+    "kits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Backward-compatible UniXNU extension table.",
+      "properties": {
+        "autoload": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "entry": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "description": "Ordered list of bootable OS entries and firmware actions.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "type"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "description": "Unique lowercase identifier for the boot entry."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Human-readable display title shown in the picker or CLI."
+          },
+          "type": {
+            "type": "string",
+            "enum": ["xnu", "linux", "efi", "windows", "android", "action"],
+            "description": "Boot payload loader class."
+          },
+          "role": {
+            "type": "string",
+            "enum": ["primary", "rollback", "diagnostic", "maintenance", "tool"],
+            "default": "primary",
+            "description": "Operational role. 'rollback' entries act as automatic fallback targets; 'maintenance' entries launch from Tools."
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "ESP-relative payload path (forward or backslash normalized; no '..' traversal)."
+          },
+          "initrd": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Optional ESP-relative initial ramdisk / scratch image path."
+          },
+          "dtb": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Optional ESP-relative Flattened Device Tree (.dtb) path for Linux entries."
+          },
+          "adt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Optional ESP-relative Apple Device Tree (.adt) path for XNU entries (defaults to <path>.adt)."
+          },
+          "trustcache": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Optional ESP-relative TrustCache path for XNU entries (defaults to <path>.trustcache)."
+          },
+          "args": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Kernel command-line arguments."
+          },
+          "action": {
+            "type": "string",
+            "enum": ["android", "tools", "shutdown", "reset", "fastboot"],
+            "description": "Action identifier when type == 'action'."
+          },
+          "partguid": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "Optional GPT unique partition GUID for explicit volume binding (e.g. Windows/Linux ESP)."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Optional case-insensitive FAT volume label for explicit volume binding."
+          },
+          "persistent": {
+            "type": "boolean",
+            "default": false,
+            "description": "True if this entry mounts persistent user data storage."
+          },
+          "guard": {
+            "type": "string",
+            "enum": ["auto", "always", "never"],
+            "default": "auto",
+            "description": "Health guard enrollment policy. 'auto' arms on persistent XNU/guarded entries and skips volatile/Windows entries."
+          },
+          "rollback_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "description": "ID of the rollback entry (role == 'rollback') to launch automatically after failure #1."
+          },
+          "health_milestone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Optional OS health milestone token (e.g. 'launchd', 'systemd', 'loginwindow', 'none')."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Optional lowercase hex SHA-256 digest of the primary payload file."
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Optional detached signature path or hex-encoded Ed25519 signature."
+          }
+        }
+      }
+    }
+  }
+}

@@ -16,14 +16,14 @@
 
 - 请**私密披露**，不要在公开 Issue / PR 中直接描述漏洞细节。
 - 首发联系人为占位地址 `security@example.invalid`（`example.invalid` 为 RFC 保留的占位域名，显然不是真实邮箱；正式联系人将在 `v1.0.0` GA 前在 GitHub 组织设置中公布）。
-- 报告请尽量包含：受影响版本与 commit、使用的后端（`sdam-v2` / `uefi-nvram` / `pstore` / `esp-file`）、复现步骤、`multibootctl --json` 输出与相关日志。
+- 报告请尽量包含：受影响版本与 commit、使用的后端（`sdam-v2` / `uefi-nvram` / `pstore` / `esp-file`）、复现步骤、`armbootctl --json` 输出与相关日志。
 - 维护者承诺：先确认复现，再评估影响面（线协议、清单 Schema、切换器 ABI），并在修复发布后公开通告。
 
 ### 受支持的平台
 
-- **macOS arm64**：原生 `multibootctl` CLI 与 SwiftUI 启动磁盘辅助面板（`apps/macos-startup-disk/`）。
-- **Linux arm64 / x86_64**：`multibootctl` CLI + systemd 健康确认集成。
-- **UEFI 固件（EDK II / Project Mu）**：独立 `OpenMultiBootPkg` picker 与瘦应用。
+- **macOS arm64**：原生 `armbootctl` CLI 与 SwiftUI 启动磁盘辅助面板（`apps/macos-startup-disk/`）。
+- **Linux arm64 / x86_64**：`armbootctl` CLI + systemd 健康确认集成。
+- **UEFI 固件（EDK II / Project Mu）**：独立 `OpenArmBootPkg` picker 与瘦应用。
 - **Android（出厂系统集成，`nvmem` 路径）**：随 `v1.0.0` GA 路线图交付。
 
 ### 加固要点（设计层缓解）
@@ -49,14 +49,14 @@
 
 - Please disclose **privately**; do not describe the vulnerability directly in a public issue or pull request.
 - The initial contact address is the placeholder `security@example.invalid` (`example.invalid` is an RFC-reserved placeholder domain — clearly not a real mailbox; the official contact will be published in the GitHub organization settings before `v1.0.0` GA).
-- Reports should include: affected version and commit, backend in use (`sdam-v2` / `uefi-nvram` / `pstore` / `esp-file`), reproduction steps, `multibootctl --json` output, and relevant logs.
+- Reports should include: affected version and commit, backend in use (`sdam-v2` / `uefi-nvram` / `pstore` / `esp-file`), reproduction steps, `armbootctl --json` output, and relevant logs.
 - Maintainers commit to: confirm reproduction first, then assess the blast radius (wire protocol, manifest schema, switcher ABI), and publish an advisory after the fix ships.
 
 ### Supported platforms
 
-- **macOS arm64**: native `multibootctl` CLI and the SwiftUI Startup Disk companion (`apps/macos-startup-disk/`).
-- **Linux arm64 / x86_64**: `multibootctl` CLI + systemd health-confirm integration.
-- **UEFI firmware (EDK II / Project Mu)**: the standalone `OpenMultiBootPkg` picker and thin application.
+- **macOS arm64**: native `armbootctl` CLI and the SwiftUI Startup Disk companion (`apps/macos-startup-disk/`).
+- **Linux arm64 / x86_64**: `armbootctl` CLI + systemd health-confirm integration.
+- **UEFI firmware (EDK II / Project Mu)**: the standalone `OpenArmBootPkg` picker and thin application.
 - **Android (stock-system integration, `nvmem` path)**: delivered along the `v1.0.0` GA roadmap.
 
 ### Hardening notes (design-level mitigations)

@@ -1,6 +1,6 @@
-# OpenMultiBoot board metadata for the generic Qualcomm SPMI SDAM v2 adapter.
+# OpenArmBoot board metadata for the generic Qualcomm SPMI SDAM v2 adapter.
 # Any Qualcomm SPMI-capable board (ABL/UEFI or pre-OS selector) can reuse
-# this BSP: only the omb_sdam_cell_ops one-byte transport and the platform
+# this BSP: only the oab_sdam_cell_ops one-byte transport and the platform
 # power/launch hooks are board-specific. The cell codec logic is portable
 # and wraps the public bootflag/bootguard codecs exclusively.
 
@@ -11,14 +11,14 @@ platform = "qualcomm-spmi-pmic"
 
 [control]
 flavor = "sdam-v2"
-backend = "omb_sdam_backend"
+backend = "oab_sdam_backend"
 
 [sdam]
-# PPID of the SDAM region: the public default OMB_BOOTFLAG_DEFAULT_PPID.
+# PPID of the SDAM region: the public default OAB_BOOTFLAG_DEFAULT_PPID.
 ppid = 0x071
-# Boot flag cell byte offset (public OMB_BOOTFLAG_DEFAULT_OFFSET).
+# Boot flag cell byte offset (public OAB_BOOTFLAG_DEFAULT_OFFSET).
 flag_offset = 0x49
-# Anti-bootloop guard cell byte offset (public OMB_GUARD_DEFAULT_OFFSET).
+# Anti-bootloop guard cell byte offset (public OAB_GUARD_DEFAULT_OFFSET).
 # MUST differ from flag_offset.
 guard_offset = 0x4A
 
@@ -28,7 +28,7 @@ guard_timeout_sec = 180
 guard_max_fails = 2
 
 [power]
-# The SDAM backend forwards to omb_sdam_platform_ops hooks filled by the
+# The SDAM backend forwards to oab_sdam_platform_ops hooks filled by the
 # board: battery_mv, usb_present, power_off, reboot, enter_fastboot,
 # launch, log. NULL hooks degrade per the picker NULL semantics table.
 battery_probe = "fuel-gauge"

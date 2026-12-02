@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """
-Cross-Language Bit-Exact Parity & Native C11 `multibootctl` Conformance Suite.
+Cross-Language Bit-Exact Parity & Native C11 `armbootctl` Conformance Suite.
 
 Verifies 100% bit-exact equivalence between:
-  - Freestanding C11 core headers/library (`include/openmultiboot/`, `src/core/omb_core.c`)
+  - Freestanding C11 core headers/library (`include/openarmboot/`, `src/core/oab_core.c`)
   - Python Spec 02 reference simulator (`tools/bootctl_sim.py`)
-And exercises the native C11 `multibootctl` CLI across SDAM v2 mock and real
-file-backed 64-byte `OMBCv1` (`esp-file`) backends.
+And exercises the native C11 `armbootctl` CLI across SDAM v2 mock and real
+file-backed 64-byte `OABCv1` (`esp-file`) backends.
 """
 
 from __future__ import annotations
@@ -39,11 +39,11 @@ from tools.bootctl_sim import (  # noqa: E402
 
 BUILD_DIR = REPO_ROOT / "build"
 TEST_CORE_BIN = BUILD_DIR / "test_core_c11"
-MULTIBOOTCTL_BIN = BUILD_DIR / "multibootctl"
+ARMBOOTCTL_BIN = BUILD_DIR / "armbootctl"
 
 
 def _ensure_c_artifacts() -> None:
-    if TEST_CORE_BIN.is_file() and MULTIBOOTCTL_BIN.is_file():
+    if TEST_CORE_BIN.is_file() and ARMBOOTCTL_BIN.is_file():
         return
     if shutil.which("make") is None or shutil.which("cc") is None:
         raise unittest.SkipTest("C toolchain (make/cc) not available")
@@ -126,7 +126,7 @@ class TestC11PythonBitExactParity(unittest.TestCase):
                     f"guard mismatch {key} at 0x{v:02x}",
                 )
 
-    def test_decision_record_and_ombc_v1_wire_bytes_identical(self) -> None:
+    def test_decision_record_and_oabc_v1_wire_bytes_identical(self) -> None:
         py_rec = DecisionRecord(
             flag_read_ok=True,
             flag_read=0xE3,
@@ -147,17 +147,17 @@ class TestC11PythonBitExactParity(unittest.TestCase):
             default_id="macos",
             last_error_code=0x1004,
         ).pack()
-        self.assertEqual(self.vectors["ombc_v1_hex"], py_blk.hex())
+        self.assertEqual(self.vectors["oabc_v1_hex"], py_blk.hex())
 
 
-class TestNativeMultibootctlCli(unittest.TestCase):
+class TestNativeArmbootctlCli(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         _ensure_c_artifacts()
 
     def _run(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [str(MULTIBOOTCTL_BIN), *args],
+            [str(ARMBOOTCTL_BIN), *args],
             capture_output=True,
             text=True,
             check=False,
@@ -198,13 +198,13 @@ class TestNativeMultibootctlCli(unittest.TestCase):
             p2 = self._run("--backend", "esp-file", "--state-file", str(ctrl_path), "--json", "next", "ubuntu")
             self.assertEqual(p2.returncode, 0, p2.stderr)
 
-            # Verify Python GenericControlBlock can unpack the exact file written by C11 multibootctl!
+            # Verify Python GenericControlBlock can unpack the exact file written by C11 armbootctl!
             blk = GenericControlBlock.unpack(ctrl_path.read_bytes())
             self.assertEqual(blk.default_id, "macos")
             self.assertEqual(blk.once_id, "ubuntu")
             self.assertEqual(blk.generation, 2)
 
-            # Corrupt 1 bit on disk -> multibootctl MUST refuse with exit 3!
+            # Corrupt 1 bit on disk -> armbootctl MUST refuse with exit 3!
             corrupt = bytearray(ctrl_path.read_bytes())
             corrupt[22] ^= 0x80
             ctrl_path.write_bytes(bytes(corrupt))

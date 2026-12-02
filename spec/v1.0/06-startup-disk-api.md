@@ -1,6 +1,6 @@
-# OpenMultiBoot Specification 06 · Cross-OS Startup Disk Companion (启动磁盘辅助面板)
+# OpenArmBoot Specification 06 · Cross-OS Startup Disk Companion (启动磁盘辅助面板)
 
-> **规范编号**: OMB-SPEC-006 · **版本**: v1.0 · **状态**: Standard Draft  
+> **规范编号**: OAB-SPEC-006 · **版本**: v1.0 · **状态**: Standard Draft  
 > **关键词约定**: 本文档中的 `MUST`、`MUST NOT`、`REQUIRED`、`SHOULD`、`SHOULD NOT`、`MAY` 均按 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) 解释。
 
 ---
@@ -13,7 +13,7 @@
 - **Linux / Ubuntu**：桌面 TUI 或 GUI 前端；
 - **Windows ARM64**：设置页样式的前端（PowerShell 模块宿主驱动）。
 
-辅助面板本身**不拥有**任何启动控制语义：它 `MUST` 完全通过 [Spec 04](04-cross-os-switcher-api.md) 定义的 `multibootctl` 契约（子命令、JSON 输出、标准退出码）读写 Boot Control 与 Health Guard。面板 `MUST NOT` 内置任何私有提权后门，也 `MUST NOT` 直接触碰底层控制存储（SDAM/nvmem、NVRAM、ESP 控制块文件）。参考 TUI 见 [tools/startup_disk_tui.py](../../tools/startup_disk_tui.py)。
+辅助面板本身**不拥有**任何启动控制语义：它 `MUST` 完全通过 [Spec 04](04-cross-os-switcher-api.md) 定义的 `armbootctl` 契约（子命令、JSON 输出、标准退出码）读写 Boot Control 与 Health Guard。面板 `MUST NOT` 内置任何私有提权后门，也 `MUST NOT` 直接触碰底层控制存储（SDAM/nvmem、NVRAM、ESP 控制块文件）。参考 TUI 见 [tools/startup_disk_tui.py](../../tools/startup_disk_tui.py)。
 
 设计目标（与 [Spec 01 §1](01-architecture-and-manifest.md) 的工程原则一致）：
 
@@ -29,17 +29,17 @@
 ### 2.1 非特权 UI 进程
 
 - 面板/GUI/TUI 进程 `MUST` 以**普通用户权限**运行；
-- **全部**控制写入 `MUST` 经由平台授权的 `multibootctl` 入口完成，具体模式：
-  - **macOS**：`launchd` + `PrivilegedHelperTool`（或等价的 `pkexec` 授权 helper）；GUI 通过 XPC 将子命令转发给已授权 helper，helper 再调用 `multibootctl`；
+- **全部**控制写入 `MUST` 经由平台授权的 `armbootctl` 入口完成，具体模式：
+  - **macOS**：`launchd` + `PrivilegedHelperTool`（或等价的 `pkexec` 授权 helper）；GUI 通过 XPC 将子命令转发给已授权 helper，helper 再调用 `armbootctl`；
   - **Linux**：`polkit` (`pkexec`) 或 `sudo` 包装器（参考 [Spec 04 §4.2](04-cross-os-switcher-api.md)）；
   - **Windows ARM64**：以提升权限运行的 PowerShell 模块宿主（`SeSystemEnvironmentPrivilege`），参考 [Spec 04 §4.4](04-cross-os-switcher-api.md)。
-- UI 进程 `MUST NOT` 解析或写入原始控制存储：直接 SDAM/nvmem 写入、直接 NVRAM 变量写入、直接改写 ESP `OMBCv1` 控制块文件均被禁止；内核/驱动写门禁默认关闭（见 [Spec 05](05-security-and-conformance.md)）。
+- UI 进程 `MUST NOT` 解析或写入原始控制存储：直接 SDAM/nvmem 写入、直接 NVRAM 变量写入、直接改写 ESP `OABCv1` 控制块文件均被禁止；内核/驱动写门禁默认关闭（见 [Spec 05](05-security-and-conformance.md)）。
 
 ### 2.2 拒绝与指引 (Denial & Guidance)
 
 - 收到退出码 `4`（权限不足 / 写门禁未开）时，UI `MUST` 展示明确的**授权指引文本**（如 "请使用 sudo 或 polkit (pkexec) 授权后重试"），并正常结束本次操作；
 - UI `MUST NOT` 自动重试、自动提权或静默循环（拒绝 → 指引 → 等待用户下一次显式发起）；
-- 任何来自 `multibootctl` 的 `stderr` 文本 `SHOULD` 原样透传给最终用户，作为人类可读诊断。
+- 任何来自 `armbootctl` 的 `stderr` 文本 `SHOULD` 原样透传给最终用户，作为人类可读诊断。
 
 ### 2.3 无守护进程自动写入
 
@@ -51,10 +51,10 @@
 
 ### 3.1 进程调用与解析
 
-UI ↔ `multibootctl` 的 IPC `MUST` 为：
+UI ↔ `armbootctl` 的 IPC `MUST` 为：
 
 ```text
-multibootctl --json [--backend <name>] [--state-file <path>] [--dry-run] <command> [arg]
+armbootctl --json [--backend <name>] [--state-file <path>] [--dry-run] <command> [arg]
 ```
 
 - 从 `stdout` 中解析**恰好一个** JSON 对象，且其 `schema_version == 1`；
@@ -116,15 +116,15 @@ multibootctl --json [--backend <name>] [--state-file <path>] [--dry-run] <comman
 
 对**每一次**变更操作（`next`、`default`、`clear-next`、`reset`），UI `MUST` 依序执行：
 
-1. **(a) 预演**：`multibootctl --dry-run --json <cmd> [arg]`；预演 `MUST` 返回退出码 `0` 方可进入真实写入；将计算出的前后状态（before/after）呈现在确认对话框中；
-2. **(b) 真实写入**：`multibootctl --json <cmd> [arg]`；
+1. **(a) 预演**：`armbootctl --dry-run --json <cmd> [arg]`；预演 `MUST` 返回退出码 `0` 方可进入真实写入；将计算出的前后状态（before/after）呈现在确认对话框中；
+2. **(b) 真实写入**：`armbootctl --json <cmd> [arg]`；
 3. **(c) 退出码检查**：要求退出码 `0`；非零 → 按 §3.2 映射处理并终止本次操作；
-4. **(d) 全新读回**：立即执行一次全新的 `multibootctl --json status`（禁止复用写入前的缓存）；
+4. **(d) 全新读回**：立即执行一次全新的 `armbootctl --json status`（禁止复用写入前的缓存）；
 5. **(e) 意图核对**：对 `next`/`default` 校验 `control.effective_next`（以及 `control.default`/`control.once`）与用户意图一致；不一致 → 警报 + 禁止重启（§3.2 退出码 `5` 的 UI 侧等价物）。
 
 ### 4.2 重启授权 (Reboot Affordance)
 
-- `multibootctl` 的 `--reboot` 选项 `MUST NOT` 被辅助面板使用；面板 `MUST` 在**读回验证通过之后**才展示自己独立的"立即重启 (restart now)"入口，并调用**操作系统原生重启路径**（如 macOS `/sbin/shutdown -r now`、Linux `systemctl reboot`、Windows 原生重启 API）；
+- `armbootctl` 的 `--reboot` 选项 `MUST NOT` 被辅助面板使用；面板 `MUST` 在**读回验证通过之后**才展示自己独立的"立即重启 (restart now)"入口，并调用**操作系统原生重启路径**（如 macOS `/sbin/shutdown -r now`、Linux `systemctl reboot`、Windows 原生重启 API）；
 - 写入成功但重启调用失败时，界面 `MUST` 明确告知"启动项已保存，请手动重启"（与 [Spec 04 §4.1](04-cross-os-switcher-api.md) 一致）。
 
 ### 4.3 序列化与用户发起
@@ -147,11 +147,11 @@ multibootctl --json [--backend <name>] [--state-file <path>] [--dry-run] <comman
 
 - 桌面前端 `SHOULD` 复用参考实现 [tools/startup_disk_tui.py](../../tools/startup_disk_tui.py)（零依赖，支持交互与 `--non-interactive` 脚本模式）；
 - 非特权调用遇退出码 `4` 时给出 `sudo`/`polkit (pkexec)` 指引后正常退出（§2.2）；
-- **systemd 健康确认集成**：启用防死循环守卫的发行版 `SHOULD` 部署 `multiboot-health-confirm.service`（模板见 [Spec 04 §4.2](04-cross-os-switcher-api.md)）；面板仅做只读 `guard-status` 展示，不代替该服务。
+- **systemd 健康确认集成**：启用防死循环守卫的发行版 `SHOULD` 部署 `armboot-health-confirm.service`（模板见 [Spec 04 §4.2](04-cross-os-switcher-api.md)）；面板仅做只读 `guard-status` 展示，不代替该服务。
 
 ### 5.3 Windows ARM64 — 设置页前端
 
-- `uefi-nvram` 后端平台：通过 PowerShell 模块 `OpenMultiBoot` 驱动 `multibootctl`（或等价 Win32 固件环境变量 API），前端运行于提升权限的模块宿主中（§2.1）；
+- `uefi-nvram` 后端平台：通过 PowerShell 模块 `OpenArmBoot` 驱动 `armbootctl`（或等价 Win32 固件环境变量 API），前端运行于提升权限的模块宿主中（§2.1）；
 - `sdam-v2` 单字节后端平台：Windows 启动由图形选择器磁贴直接链式加载 `bootmgfw.efi`（镜像 [Spec 04 §4.4](04-cross-os-switcher-api.md)），Windows 内无 SDAM 编码位可写；从 Windows 切回其他系统经选择器或（固件同时支持时）`uefi-nvram` 后端完成。
 
 ### 5.4 Maintenance OS — 不适用
@@ -169,14 +169,14 @@ Maintenance OS 为纯内存离线维护环境（见 [Spec 04 §4.5](04-cross-os-
 - 纯 stdin/stdout 行式交互菜单（无 curses）；
 - `--non-interactive` 脚本模式：命令按行从 stdin 读入，结果以**紧凑 JSON 行**输出，供 CI 机器校验；
 - `--allow-reboot` 仅在交互模式且用户显式确认后打印 OS 原生重启提示；本参考实现**不**自行执行任何关机/重启子进程，`--non-interactive` 模式永不重启；
-- 定位 CLI：`--multibootctl` 参数 > 环境变量 `MULTIBOOTCTL` > `./build/multibootctl` > `PATH` 中的 `multibootctl`。
+- 定位 CLI：`--armbootctl` 参数 > 环境变量 `ARMBOOTCTL` > `./build/armbootctl` > `PATH` 中的 `armbootctl`。
 
 ### 6.2 一致性检查清单 (Companion Conformance Checklist)
 
 任何辅助面板实现（含 GUI）`MUST` 满足以下各项，方可声明符合本规范：
 
 1. UI 进程以非特权运行，不直接读写原始控制存储（§2.1）；
-2. 所有控制写入仅通过 `multibootctl` 授权入口完成（§2.1）；
+2. 所有控制写入仅通过 `armbootctl` 授权入口完成（§2.1）；
 3. 每次 `--json` 调用的 `stdout` 解析恰好一个 JSON 对象且校验 `schema_version == 1`（§3.1、§3.3）；
 4. 以退出码为唯一权威信号，并按 §3.2 表映射 UI 行为；
 5. 退出码 `3` 呈现策略拒绝对话框且不自动重试（§3.2）；
@@ -184,7 +184,7 @@ Maintenance OS 为纯内存离线维护环境（见 [Spec 04 §4.5](04-cross-os-
 7. 每次变更前先 `--dry-run --json` 预演并要求其退出码 `0`，确认框展示 before/after（§4.1）；
 8. 每次变更成功后立即执行全新 `status --json` 读回并核对意图（§4.1）；
 9. 读回不匹配时呈现警报，且在重新验证通过前禁止提供/触发重启（§3.2 退出码 `5`）；
-10. 不使用 `multibootctl --reboot`；重启入口仅在读回通过后出现并走 OS 原生路径（§4.2）；
+10. 不使用 `armbootctl --reboot`；重启入口仅在读回通过后出现并走 OS 原生路径（§4.2）；
 11. 同一时刻仅一个操作在途，无并行写入（§4.3）；
 12. 无后台守护自动写入，全部操作由用户发起（§2.3）；
 13. 设置持久默认且存在挂起 `ONCE` 时，明确提示一次性切换优先生效（§5.1）；
@@ -192,7 +192,7 @@ Maintenance OS 为纯内存离线维护环境（见 [Spec 04 §4.5](04-cross-os-
 
 ### 6.3 参考 TUI 自身退出码
 
-TUI 对 `multibootctl` 退出码 `0..5` **原样透传**（pass-through），并附加：
+TUI 对 `armbootctl` 退出码 `0..5` **原样透传**（pass-through），并附加：
 
 | TUI 退出码 | 语义 |
 | --- | --- |
@@ -212,11 +212,11 @@ TUI 对 `multibootctl` 退出码 `0..5` **原样透传**（pass-through），并
 以 `esp-file` 后端为例，面板内部 `MUST` 走完如下五步（对应 §4.1）：
 
 ```text
-$ multibootctl --dry-run --json --backend esp-file --state-file <P> next ubuntu
+$ armbootctl --dry-run --json --backend esp-file --state-file <P> next ubuntu
   -> exit 0, control.once: none -> ubuntu（在确认框中展示 before/after）
-$ multibootctl --json --backend esp-file --state-file <P> next ubuntu
+$ armbootctl --json --backend esp-file --state-file <P> next ubuntu
   -> exit 0
-$ multibootctl --json --backend esp-file --state-file <P> status        # 全新读回
+$ armbootctl --json --backend esp-file --state-file <P> status        # 全新读回
   -> exit 0, control.effective_next == "ubuntu"  => 意图一致，放行
 ```
 

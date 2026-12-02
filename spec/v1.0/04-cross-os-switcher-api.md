@@ -1,17 +1,17 @@
-# OpenMultiBoot Specification 04 · Cross-OS Switcher API (`multibootctl`)
+# OpenArmBoot Specification 04 · Cross-OS Switcher API (`armbootctl`)
 
-> **规范编号**: OMB-SPEC-004 · **版本**: v1.0 · **状态**: Standard Draft  
+> **规范编号**: OAB-SPEC-004 · **版本**: v1.0 · **状态**: Standard Draft  
 > **关键词约定**: 本文档中的 `MUST`、`MUST NOT`、`REQUIRED`、`SHOULD`、`SHOULD NOT`、`MAY` 均按 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) 解释。
 
 ---
 
 ## 1. 概述 (Overview)
 
-在多系统设备上，用户应能够在**当前运行的任意操作系统内**查看已安装的系统列表、设置下一次重启切换的目标、更改持久默认启动系统、查询或解除健康守卫状态。本规范定义统一的命令行工具接口 `multibootctl`、结构化 JSON 输出契约、标准退出码以及各操作系统的集成要求。
+在多系统设备上，用户应能够在**当前运行的任意操作系统内**查看已安装的系统列表、设置下一次重启切换的目标、更改持久默认启动系统、查询或解除健康守卫状态。本规范定义统一的命令行工具接口 `armbootctl`、结构化 JSON 输出契约、标准退出码以及各操作系统的集成要求。
 
 ---
 
-## 2. `multibootctl` 标准命令行接口 (CLI Contract)
+## 2. `armbootctl` 标准命令行接口 (CLI Contract)
 
 所有平台的 CLI 实现 `MUST` 支持以下子命令与全局选项：
 
@@ -22,21 +22,21 @@
 | `--json` | 输出机器可读的 UTF-8 JSON 对象至 `stdout`（错误信息仍走 `stderr` 或 JSON `error` 字段）。 |
 | `--dry-run` | 仅计算并打印预期状态变更，**绝不打开硬件写后端**，亦不执行重启。 |
 | `--backend <name>` | 显式选择控制后端：`auto`（默认）、`sdam-v2`、`uefi-nvram`、`pstore`、`esp-file`、`mock`。 |
-| `--manifest <path>` | 指定 `multiboot.toml` 路径（用于离线校验或清单探测）。 |
+| `--manifest <path>` | 指定 `armboot.toml` 路径（用于离线校验或清单探测）。 |
 
 ### 2.2 标准子命令
 
 | 子命令 | 语义 | 权限要求 |
 | --- | --- | --- |
-| `multibootctl status` | 读取并展示当前 Boot Control（`default`、`once`、所有权状态）与 Health Guard（计数、标志位、状态）。 | 只读（平台允许时普通用户可读） |
-| `multibootctl list` | 枚举已发现的 `multiboot.toml` 条目并实时校验其对应卷与载荷文件是否存在。 | 只读 |
-| `multibootctl next <id> [--reboot]` | 设置 `ONCE = <id>`（保留 `DEFAULT`）；验证读回一致后，若指定 `--reboot` 再触发系统重启。 | 管理员 / Root / 写门禁开启 |
-| `multibootctl default <id>` | 设置 `DEFAULT = <id>`（保留已有 `ONCE`，并在提示中明确告知若存在 `ONCE` 将优先于新默认生效）。 | 管理员 / Root / 写门禁开启 |
-| `multibootctl clear-next` | 清除挂起的 `ONCE` 覆盖项（保留 `DEFAULT`）。 | 管理员 / Root / 写门禁开启 |
-| `multibootctl reset` | 恢复出厂基线态（`ONCE = none`，`DEFAULT = primary/manifest-default`）。 | 管理员 / Root / 写门禁开启 |
-| `multibootctl health-confirm` | OS 确认本次启动已健康就绪：清除预启动守卫计数回 `0x00`（仅限自有字节）并恢复正常重启原因。 | 管理员 / Root / 系统服务 |
-| `multibootctl guard-status` | 仅查询预启动与系统内健康守卫详细状态。 | 只读 |
-| `multibootctl validate <file>` | 对指定 `multiboot.toml` 执行 Schema 与语义不变量校验。 | 无需特权 |
+| `armbootctl status` | 读取并展示当前 Boot Control（`default`、`once`、所有权状态）与 Health Guard（计数、标志位、状态）。 | 只读（平台允许时普通用户可读） |
+| `armbootctl list` | 枚举已发现的 `armboot.toml` 条目并实时校验其对应卷与载荷文件是否存在。 | 只读 |
+| `armbootctl next <id> [--reboot]` | 设置 `ONCE = <id>`（保留 `DEFAULT`）；验证读回一致后，若指定 `--reboot` 再触发系统重启。 | 管理员 / Root / 写门禁开启 |
+| `armbootctl default <id>` | 设置 `DEFAULT = <id>`（保留已有 `ONCE`，并在提示中明确告知若存在 `ONCE` 将优先于新默认生效）。 | 管理员 / Root / 写门禁开启 |
+| `armbootctl clear-next` | 清除挂起的 `ONCE` 覆盖项（保留 `DEFAULT`）。 | 管理员 / Root / 写门禁开启 |
+| `armbootctl reset` | 恢复出厂基线态（`ONCE = none`，`DEFAULT = primary/manifest-default`）。 | 管理员 / Root / 写门禁开启 |
+| `armbootctl health-confirm` | OS 确认本次启动已健康就绪：清除预启动守卫计数回 `0x00`（仅限自有字节）并恢复正常重启原因。 | 管理员 / Root / 系统服务 |
+| `armbootctl guard-status` | 仅查询预启动与系统内健康守卫详细状态。 | 只读 |
+| `armbootctl validate <file>` | 对指定 `armboot.toml` 执行 Schema 与语义不变量校验。 | 无需特权 |
 
 ### 2.3 标准退出码 (Exit Codes)
 
@@ -57,7 +57,7 @@
 
 使用 `--json` 时，`stdout` `MUST` 输出单个合法的 JSON 对象，并包含 `schema_version`（当前为 `1`）：
 
-### 3.1 `multibootctl status --json`
+### 3.1 `armbootctl status --json`
 
 ```json
 {
@@ -82,12 +82,12 @@
 }
 ```
 
-### 3.2 `multibootctl list --json`
+### 3.2 `armbootctl list --json`
 
 ```json
 {
   "schema_version": 1,
-  "manifest_path": "/EFI/OpenMultiBoot/multiboot.toml",
+  "manifest_path": "/EFI/OpenArmBoot/armboot.toml",
   "default": "macos",
   "entries": [
     {
@@ -139,16 +139,16 @@
 
 - **内核仲裁安全**：在 Qualcomm 等使用 SPMI 仲裁器的平台上，Linux 侧 `MUST` 通过内核 `CONFIG_NVMEM_QCOM_SDAM` 暴露的 `/sys/bus/nvmem/devices/*/nvmem`（匹配 `of_node` 指向目标 SDAM）进行访问，**严禁**用户态通过 `/dev/mem` 或裸 SPMI 接口绕过内核仲裁器直接写入。
 - **权限提升**：日常桌面调用通过 `sudo` 或 `polkit` (`pkexec`) 授权，非特权调用提供清晰提示后正常退出。
-- **systemd 健康确认服务**：对于启用了防死循环守卫的持久化 Linux 系统，发行版 `SHOULD` 部署标准 `multiboot-health-confirm.service`：
+- **systemd 健康确认服务**：对于启用了防死循环守卫的持久化 Linux 系统，发行版 `SHOULD` 部署标准 `armboot-health-confirm.service`：
 
 ```ini
 [Unit]
-Description=OpenMultiBoot Health Confirmation
+Description=OpenArmBoot Health Confirmation
 After=multi-user.target graphical.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/sbin/multibootctl health-confirm
+ExecStart=/usr/sbin/armbootctl health-confirm
 RemainAfterExit=yes
 
 [Install]
@@ -162,10 +162,10 @@ WantedBy=multi-user.target
 
 ### 4.4 Windows ARM64 — 共存与集成
 
-- 当使用 `uefi-nvram` 后端时，Windows 侧通过标准 Win32 `GetFirmwareEnvironmentVariableExW` / `SetFirmwareEnvironmentVariableExW`（`SeSystemEnvironmentPrivilege`）与 PowerShell 模块 `OpenMultiBoot` 读写 64B 控制块。
+- 当使用 `uefi-nvram` 后端时，Windows 侧通过标准 Win32 `GetFirmwareEnvironmentVariableExW` / `SetFirmwareEnvironmentVariableExW`（`SeSystemEnvironmentPrivilege`）与 PowerShell 模块 `OpenArmBoot` 读写 64B 控制块。
 - 当平台使用 `sdam-v2` 单字节后端时，Windows 启动由图形选择器磁贴直接链式加载 `\EFI\Microsoft\Boot\bootmgfw.efi`，不占用有限的 SDAM v2 编码位（避免与无 Windows 消费者的预启动路径冲突）；从 Windows 切回其他系统时通过标准重启进入图形选择器或调用 `uefi-nvram` 后端（如固件同时支持）。
 
 ### 4.5 Maintenance OS — 离线维护与恢复系统
 
-- Maintenance OS 为独立自包含的纯内存 Linux 镜像，驻留于 ESP `/EFI/OpenMultiBoot/Payloads/maint/`，通过图形选择器的 `Options -> Tools` 进入，**不占用主界面 OS 磁贴**。
-- 它提供受控的离线修复能力：分区表只读审计（`map`）、带 SHA-256 校验的 ESP/数据卷备份与回滚、以及在主 OS 无法启动时修复 `multiboot.toml` 或重置控制存储。
+- Maintenance OS 为独立自包含的纯内存 Linux 镜像，驻留于 ESP `/EFI/OpenArmBoot/Payloads/maint/`，通过图形选择器的 `Options -> Tools` 进入，**不占用主界面 OS 磁贴**。
+- 它提供受控的离线修复能力：分区表只读审计（`map`）、带 SHA-256 校验的 ESP/数据卷备份与回滚、以及在主 OS 无法启动时修复 `armboot.toml` 或重置控制存储。

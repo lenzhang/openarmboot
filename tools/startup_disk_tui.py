@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """
-OpenMultiBoot Spec 06 Reference Startup Disk Companion TUI (zero-dependency,
+OpenArmBoot Spec 06 Reference Startup Disk Companion TUI (zero-dependency,
 Python 3.11+ stdlib only) driving boot control EXCLUSIVELY through the Spec 04
-`multibootctl` JSON contract (see `spec/v1.0/06-startup-disk-api.md`).
+`armbootctl` JSON contract (see `spec/v1.0/06-startup-disk-api.md`).
 
   - Privilege separation: never writes raw control storage; never invokes
     sudo/pkexec/osascript; exit 4 yields per-OS guidance, no retry loop.
@@ -60,7 +60,7 @@ class TuiError(Exception):
 
 @dataclass(frozen=True)
 class CtlOptions:
-    """Immutable pass-through options forwarded to `multibootctl` (Spec 06 §3.1)."""
+    """Immutable pass-through options forwarded to `armbootctl` (Spec 06 §3.1)."""
 
     backend: str | None = None
     state_file: str | None = None
@@ -68,7 +68,7 @@ class CtlOptions:
 
 @dataclass(frozen=True)
 class CtlResult:
-    """Outcome of one `multibootctl --json` invocation."""
+    """Outcome of one `armbootctl --json` invocation."""
 
     exit_code: int
     payload: dict[str, Any] | None
@@ -77,23 +77,23 @@ class CtlResult:
     argv: list[str]
 
 
-def find_multibootctl(explicit: str | None = None) -> str:
-    """Locate the Spec 04 CLI: --multibootctl > $MULTIBOOTCTL > ./build > PATH."""
+def find_armbootctl(explicit: str | None = None) -> str:
+    """Locate the Spec 04 CLI: --armbootctl > $ARMBOOTCTL > ./build > PATH."""
     if explicit:
         if os.path.isfile(explicit) and os.access(explicit, os.X_OK):
             return explicit
-        raise TuiError(f"--multibootctl path is not an executable file: {explicit}")
-    env_path = os.environ.get("MULTIBOOTCTL")
+        raise TuiError(f"--armbootctl path is not an executable file: {explicit}")
+    env_path = os.environ.get("ARMBOOTCTL")
     if env_path:
         return env_path
-    local = os.path.join("build", "multibootctl")
+    local = os.path.join("build", "armbootctl")
     if os.path.isfile(local) and os.access(local, os.X_OK):
         return local
-    found = shutil.which("multibootctl")
+    found = shutil.which("armbootctl")
     if found:
         return found
     raise TuiError(
-        "multibootctl not found; pass --multibootctl PATH or set the MULTIBOOTCTL env var"
+        "armbootctl not found; pass --armbootctl PATH or set the ARMBOOTCTL env var"
     )
 
 
@@ -123,27 +123,27 @@ def parse_ctl_json(stdout: str) -> dict[str, Any] | None:
         obj = json.loads(text)
     except ValueError as exc:
         raise TuiError(
-            f"multibootctl emitted unparseable JSON on stdout (CLI bug): {exc}"
+            f"armbootctl emitted unparseable JSON on stdout (CLI bug): {exc}"
         ) from exc
     if not isinstance(obj, dict):
-        raise TuiError("multibootctl stdout is not a single JSON object (CLI bug)")
+        raise TuiError("armbootctl stdout is not a single JSON object (CLI bug)")
     schema_version = obj.get("schema_version")
     if isinstance(schema_version, bool) or not isinstance(schema_version, int) or schema_version != 1:
         raise TuiError(
-            f"multibootctl JSON missing or invalid schema_version: {schema_version!r} (CLI bug)"
+            f"armbootctl JSON missing or invalid schema_version: {schema_version!r} (CLI bug)"
         )
     return obj
 
 
 def run_ctl(ctl: str, opts: CtlOptions, cmd: list[str], dry_run: bool = False) -> CtlResult:
-    """Spawn the authorized `multibootctl` entry point and parse its JSON stdout."""
+    """Spawn the authorized `armbootctl` entry point and parse its JSON stdout."""
     argv = build_argv(ctl, opts, cmd, dry_run)
     try:
         proc = subprocess.run(
             argv, capture_output=True, text=True, timeout=CTL_TIMEOUT_SEC
         )
     except subprocess.TimeoutExpired as exc:
-        raise TuiError(f"multibootctl timed out after {CTL_TIMEOUT_SEC}s: {cmd}", EXIT_BACKEND) from exc
+        raise TuiError(f"armbootctl timed out after {CTL_TIMEOUT_SEC}s: {cmd}", EXIT_BACKEND) from exc
     payload = parse_ctl_json(proc.stdout)
     return CtlResult(proc.returncode, payload, proc.stdout, proc.stderr, argv)
 
@@ -151,10 +151,10 @@ def run_ctl(ctl: str, opts: CtlOptions, cmd: list[str], dry_run: bool = False) -
 def control_of(result: CtlResult) -> dict[str, Any]:
     """Extract the `control` object from a parsed status payload."""
     if result.payload is None:
-        raise TuiError("multibootctl produced no JSON payload for status read-back")
+        raise TuiError("armbootctl produced no JSON payload for status read-back")
     control = result.payload.get("control")
     if not isinstance(control, dict):
-        raise TuiError("multibootctl status JSON is missing the 'control' object")
+        raise TuiError("armbootctl status JSON is missing the 'control' object")
     return control
 
 
@@ -164,7 +164,7 @@ def privilege_guidance() -> str:
     if plat.startswith("linux"):
         return (
             "权限不足 / 写门禁未开 (exit 4): 请经 sudo 或 polkit (pkexec) 授权后再次发起。\n"
-            "示例: sudo multibootctl <command>\n"
+            "示例: sudo armbootctl <command>\n"
             "本面板不会自动调用 sudo/pkexec，也不会自动重试 (no automatic retry)。"
         )
     if plat == "darwin":
@@ -192,7 +192,7 @@ def report_failure(result: CtlResult) -> None:
     """Map a nonzero ctl exit code to the panel dialog texts (Spec 06 §3.2)."""
     stderr_text = result.stderr.strip()
     if stderr_text:
-        print(f"multibootctl: {stderr_text}", file=sys.stderr)
+        print(f"armbootctl: {stderr_text}", file=sys.stderr)
     code = result.exit_code
     if code == EXIT_REFUSED:
         print(refusal_guidance(), file=sys.stderr)
@@ -203,7 +203,7 @@ def report_failure(result: CtlResult) -> None:
     elif code == EXIT_VERIFY:
         print(REBOOT_FORBIDDEN_NOTICE, file=sys.stderr)
     elif code == EXIT_USAGE:
-        print("multibootctl 报告用法/参数错误 (exit 1)；请查看其 usage 输出。", file=sys.stderr)
+        print("armbootctl 报告用法/参数错误 (exit 1)；请查看其 usage 输出。", file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -511,8 +511,8 @@ def run_scripted(ctl: str, opts: CtlOptions) -> int:
 
 def run_interactive(ctl: str, opts: CtlOptions, allow_reboot: bool) -> int:
     """Plain line-based menu loop (no curses); confirmations for mutations."""
-    print("OpenMultiBoot 启动磁盘辅助面板 (Spec 06 参考 TUI)")
-    print("所有控制写入均通过 multibootctl 契约完成；本进程不直接写控制存储。")
+    print("OpenArmBoot 启动磁盘辅助面板 (Spec 06 参考 TUI)")
+    print("所有控制写入均通过 armbootctl 契约完成；本进程不直接写控制存储。")
     first_failure = EXIT_OK
     initial = run_ctl(ctl, opts, ["status"])
     if initial.exit_code == EXIT_OK:
@@ -529,7 +529,7 @@ def run_interactive(ctl: str, opts: CtlOptions, allow_reboot: bool) -> int:
 
     while True:
         try:
-            line = input("OMB> ")
+            line = input("OAB> ")
         except EOFError:
             line = "quit"
         tokens = line.split()
@@ -547,11 +547,11 @@ def run_interactive(ctl: str, opts: CtlOptions, allow_reboot: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="startup_disk_tui.py",
-        description="OpenMultiBoot Spec 06 Startup Disk Companion TUI (zero-dependency reference).",
+        description="OpenArmBoot Spec 06 Startup Disk Companion TUI (zero-dependency reference).",
     )
-    parser.add_argument("--multibootctl", help="Path to the Spec 04 multibootctl CLI")
-    parser.add_argument("--backend", help="Forward --backend NAME to multibootctl")
-    parser.add_argument("--state-file", help="Forward --state-file PATH to multibootctl")
+    parser.add_argument("--armbootctl", help="Path to the Spec 04 armbootctl CLI")
+    parser.add_argument("--backend", help="Forward --backend NAME to armbootctl")
+    parser.add_argument("--state-file", help="Forward --state-file PATH to armbootctl")
     parser.add_argument(
         "--allow-reboot",
         action="store_true",
@@ -565,7 +565,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", nargs="*", help="Optional one-shot command (e.g. status)")
     args = parser.parse_args(argv)
 
-    ctl = find_multibootctl(args.multibootctl)
+    ctl = find_armbootctl(args.armbootctl)
     opts = CtlOptions(backend=args.backend, state_file=args.state_file)
     try:
         if args.command:

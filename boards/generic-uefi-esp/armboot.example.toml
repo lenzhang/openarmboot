@@ -1,0 +1,69 @@
+# OpenArmBoot v1.0 example boot manifest for the generic UEFI ESP backend
+# (OABCv1 control block stored as a fixed region file on the FAT32 ESP).
+# Verify with:
+#   python3 tools/armboot_validate.py boards/generic-uefi-esp/armboot.example.toml
+
+version = 1
+
+[device]
+model = "Generic UEFI Board"
+arch = "aarch64"
+platform = "uefi"
+
+[boot]
+default = "linux"
+timeout = 9
+picker_mode = "graphical"
+guard_timeout_sec = 180
+guard_max_fails = 2
+low_battery_mv = 3600
+
+[control]
+backend = "esp-file"
+esp_control_path = "EFI/OpenArmBoot/oabc.bin"
+
+[[entry]]
+id = "linux"
+title = "Linux (EFI Stub)"
+type = "linux"
+path = "Payloads/linux/vmlinuz"
+initrd = "Payloads/linux/initrd.img"
+args = "root=LABEL=ROOTFS ro quiet"
+persistent = true
+guard = "auto"
+rollback_id = "rescue"
+health_milestone = "systemd"
+
+[[entry]]
+id = "rescue"
+title = "Rescue System"
+type = "linux"
+role = "rollback"
+path = "Payloads/rescue/vmlinuz"
+initrd = "Payloads/rescue/initrd.img"
+persistent = false
+guard = "auto"
+
+[[entry]]
+id = "win"
+title = "Windows"
+type = "windows"
+path = "EFI/Microsoft/Boot/bootmgfw.efi"
+persistent = true
+guard = "never"
+
+[[entry]]
+id = "maint"
+title = "Maintenance OS"
+type = "linux"
+role = "maintenance"
+path = "Payloads/maint/vmlinuz"
+initrd = "Payloads/maint/initrd.img"
+persistent = false
+
+[[entry]]
+id = "shutdown"
+title = "Power Off"
+type = "action"
+role = "tool"
+action = "shutdown"

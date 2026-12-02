@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """
-OpenMultiBoot Spec 02 Reference Implementation & State Machine Simulator.
+OpenArmBoot Spec 02 Reference Implementation & State Machine Simulator.
 
 Implements:
   1. PMIC SDAM v2 Boot Flag ABI (bit-exact with C99 bootflag.h):
@@ -9,7 +9,7 @@ Implements:
      - Atomic ONCE consumption & persistent DEFAULT preservation
      - Foreign-byte & reserved Windows request (9/10) refusal
      - Pre-OS selector 5-step decision function + 48-byte Decision Record handoff
-  2. Generic 64-byte Control Block (`OMBCv1`) for UEFI NVRAM / pstore / ESP file backends:
+  2. Generic 64-byte Control Block (`OABCv1`) for UEFI NVRAM / pstore / ESP file backends:
      - Little-endian packing, generation counter, IEEE CRC-32 integrity validation
   3. Pre-OS Anti-Bootloop & Battery-Safe Health Guard FSM (bit-exact with bootguard_sdam.h):
      - 0x00 -> 0x51 (primary) -> 0x56 (rollback) -> 0x58 (halt: fastboot if USB & >=3600mV else shutdown)
@@ -313,10 +313,10 @@ class DecisionRecord:
 
 
 # ---------------------------------------------------------------------------
-# Spec 02 Profile B: Generic 64-byte Cross-Platform Control Block (`OMBCv1`)
+# Spec 02 Profile B: Generic 64-byte Cross-Platform Control Block (`OABCv1`)
 # ---------------------------------------------------------------------------
 
-GCB_MAGIC = b"OMBCv1\x00\x00"
+GCB_MAGIC = b"OABCv1\x00\x00"
 GCB_VERSION = 1
 GCB_FLAG_USING_ROLLBACK = 0x0001
 GCB_FLAG_LAST_FAILED = 0x0002
@@ -570,7 +570,7 @@ def _parse_int(text: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="OpenMultiBoot Spec 02 Boot Control & Anti-Bootloop Health Guard Reference Simulator."
+        description="OpenArmBoot Spec 02 Boot Control & Anti-Bootloop Health Guard Reference Simulator."
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
 

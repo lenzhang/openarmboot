@@ -1,6 +1,6 @@
-# OpenMultiBoot board metadata for the portable generic UEFI ESP backend.
+# OpenArmBoot board metadata for the portable generic UEFI ESP backend.
 # Any UEFI aarch64/x86_64 board can use this BSP as-is: only the
-# omb_esp_io_ops block transport and the platform power/launch hooks are
+# oab_esp_io_ops block transport and the platform power/launch hooks are
 # board-specific; the control codec logic is fully portable.
 
 [board]
@@ -9,15 +9,15 @@ arch = "aarch64"
 platform = "uefi-dxe-bds"
 
 [control]
-flavor = "ombc-v1"
-backend = "omb_esp_backend"
+flavor = "oabc-v1"
+backend = "oab_esp_backend"
 
 [storage]
 esp_label = "ESP"
 # ESP-relative path of the pre-allocated, contiguous 64-byte control
 # region file; the platform maps its first byte to `control_lba`.
-esp_control_path = "EFI/OpenMultiBoot/ombc.bin"
-# LBA of the block whose first 64 bytes hold the OMBCv1 control block.
+esp_control_path = "EFI/OpenArmBoot/oabc.bin"
+# LBA of the block whose first 64 bytes hold the OABCv1 control block.
 control_lba = 2048
 
 [guard]
@@ -26,7 +26,7 @@ guard_timeout_sec = 180
 guard_max_fails = 2
 
 [power]
-# The ESP backend forwards to omb_esp_platform_ops hooks filled by the
+# The ESP backend forwards to oab_esp_platform_ops hooks filled by the
 # board: battery_mv, usb_present, power_off, reboot, enter_fastboot,
 # launch, log. NULL hooks degrade per the picker NULL semantics table.
 battery_probe = "fuel-gauge"

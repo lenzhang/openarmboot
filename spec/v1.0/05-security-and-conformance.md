@@ -1,13 +1,13 @@
-# OpenMultiBoot Specification 05 · Security Model & Conformance Certification
+# OpenArmBoot Specification 05 · Security Model & Conformance Certification
 
-> **规范编号**: OMB-SPEC-005 · **版本**: v1.0 · **状态**: Standard Draft  
+> **规范编号**: OAB-SPEC-005 · **版本**: v1.0 · **状态**: Standard Draft  
 > **关键词约定**: 本文档中的 `MUST`、`MUST NOT`、`REQUIRED`、`SHOULD`、`SHOULD NOT`、`MAY` 均按 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) 解释。
 
 ---
 
 ## 1. 威胁模型与安全边界 (Threat Model & Security Boundaries)
 
-OpenMultiBoot 运行于设备解锁 Bootloader 或支持自定义 UEFI 引导的多系统环境中。本规范的安全模型不试图替代芯片厂商的硬件信任根，而是聚焦于以下四项工程安全目标：
+OpenArmBoot 运行于设备解锁 Bootloader 或支持自定义 UEFI 引导的多系统环境中。本规范的安全模型不试图替代芯片厂商的硬件信任根，而是聚焦于以下四项工程安全目标：
 
 1. **防止损坏或篡改载荷导致设备变砖**（载荷完整性校验 + 双层健康守卫）；
 2. **保护出厂系统与不可再生硬件校准数据**（分区白名单隔离 + 零侵入不变量）；
@@ -20,16 +20,16 @@ OpenMultiBoot 运行于设备解锁 Bootloader 或支持自定义 UEFI 引导的
 
 ### 2.1 SHA-256 清单摘要校验
 
-- 每个核心启动条目 `SHOULD` 在 `multiboot.toml` 中声明小写 64 字符十六进制 `sha256` 字段。
+- 每个核心启动条目 `SHOULD` 在 `armboot.toml` 中声明小写 64 字符十六进制 `sha256` 字段。
 - 当条目包含 `sha256` 字段时，符合 Level 3 的引导器在执行内核加载前 `MUST` 对目标载荷计算 SHA-256 并严格比对：
   - 若摘要不匹配：引导器 `MUST` 拒绝执行该载荷，在屏幕与日志输出明确错误；若该条目受健康守卫保护，则按预启动加载失败立即触发回滚或停机流程（见 [Spec 02 §5.4](02-boot-control-and-health-guard.md#54-关键安全不变量-safety-invariants)）。
 - 对于需要多文件协同的载荷（如 XNU 的 `kernel.macho` + `.adt` + `.trustcache`），安装与打包工具 `MUST` 验证文件格式合法性（例如拒绝未解包的 `bplist00` 格式内核缓存），并记录整个 ESP 映像及各文件的构建清单（Build Record）。
 
 ### 2.2 可选密码学签名（Ed25519 / AVB / UEFI Secure Boot）
 
-- **Ed25519 分离签名（可选）**：当固件内置所有者公钥并启用强制签名模式时，引导器 `MUST` 使用 Ed25519 验证 `multiboot.toml` 及其引用的载荷签名（`signature` 字段）后再解析执行。
+- **Ed25519 分离签名（可选）**：当固件内置所有者公钥并启用强制签名模式时，引导器 `MUST` 使用 Ed25519 验证 `armboot.toml` 及其引用的载荷签名（`signature` 字段）后再解析执行。
 - **Android Verified Boot (AVB 2.0) 协同**：在采用 Qualcomm ABL + AVB 的移动设备上，组合 `boot_a` 镜像 `SHOULD` 使用设备所有者的本地自定义密钥进行 AVB 签名（与 `avb_custom_key` 配合），以在启用自定义启动的同时保持锁定状态下的启动链校验。
-- **UEFI Secure Boot 协同**：对于 `type = "efi"` 与 `type = "windows"` 链式加载，OpenMultiBoot `MUST` 通过标准 UEFI `LoadImage` / `StartImage` 启动，完整保留平台的安全启动策略、TPM/fTPM 度量与 Windows BitLocker 密封状态。
+- **UEFI Secure Boot 协同**：对于 `type = "efi"` 与 `type = "windows"` 链式加载，OpenArmBoot `MUST` 通过标准 UEFI `LoadImage` / `StartImage` 启动，完整保留平台的安全启动策略、TPM/fTPM 度量与 Windows BitLocker 密封状态。
 
 ### 2.3 刷写与写入安全规程 (Safe Flash & Read-Back Protocol)
 
@@ -55,13 +55,13 @@ OpenMultiBoot 运行于设备解锁 Bootloader 或支持自定义 UEFI 引导的
 
 ## 4. 一致性认证分级体系 (Conformance Certification Levels)
 
-为便于不同复杂度的设备与固件项目渐进采纳，OpenMultiBoot v1.0 定义三级一致性认证标准：
+为便于不同复杂度的设备与固件项目渐进采纳，OpenArmBoot v1.0 定义三级一致性认证标准：
 
 | 认证级别 | 名称 | 核心要求 | 适用对象 |
 | --- | --- | --- | --- |
-| **Level 1** | **Core (基础合规)** | 1. 完整解析并遵循 `multiboot.toml` v1 Schema（[Spec 01](01-architecture-and-manifest.md)）；<br>2. 满足出厂分区零侵入与路径穿越防护；<br>3. 支持确定性默认条目启动、超时/静默快启与文本回退菜单。 | 早期板级移植、无屏嵌入式设备、最小 UEFI 引导器 |
+| **Level 1** | **Core (基础合规)** | 1. 完整解析并遵循 `armboot.toml` v1 Schema（[Spec 01](01-architecture-and-manifest.md)）；<br>2. 满足出厂分区零侵入与路径穿越防护；<br>3. 支持确定性默认条目启动、超时/静默快启与文本回退菜单。 | 早期板级移植、无屏嵌入式设备、最小 UEFI 引导器 |
 | **Level 2** | **Guarded (可靠防变砖)** | 满足 Level 1 全部要求，外加：<br>1. 实现 [Spec 02](02-boot-control-and-health-guard.md) 启动控制 ABI（`ONE_SHOT` 原子消费 + `DEFAULT` 持久 + 外来值拒写 + 读回校验）；<br>2. 实现预启动防死循环守卫（失败 1 次自动回滚，失败 2 次按插线/电量分流 Fastboot 或安全关机，复位计数防锁死）；<br>3. 实现系统内健康里程碑与看门狗解除机制。 | 面向日常使用的双系统/多系统设备 |
-| **Level 3** | **Full Multi-OS (全功能多系统)** | 满足 Level 2 全部要求，外加：<br>1. 实现 [Spec 03](03-picker-ui-and-input.md) 零堆分配定点 HiDPI GOP 图形选择器与多模态输入 + 强制外设卸载交接；<br>2. 跨 ≥3 个操作系统实现 [Spec 04](04-cross-os-switcher-api.md) `multibootctl` CLI 与 `--json` 契约；<br>3. 集成独立 Maintenance OS 恢复路径与 SHA-256 载荷完整性校验。 | 量产级平板、掌机、ARM64 多系统 PC |
+| **Level 3** | **Full Multi-OS (全功能多系统)** | 满足 Level 2 全部要求，外加：<br>1. 实现 [Spec 03](03-picker-ui-and-input.md) 零堆分配定点 HiDPI GOP 图形选择器与多模态输入 + 强制外设卸载交接；<br>2. 跨 ≥3 个操作系统实现 [Spec 04](04-cross-os-switcher-api.md) `armbootctl` CLI 与 `--json` 契约；<br>3. 集成独立 Maintenance OS 恢复路径与 SHA-256 载荷完整性校验。 | 量产级平板、掌机、ARM64 多系统 PC |
 
 ---
 

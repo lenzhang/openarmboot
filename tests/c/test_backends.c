@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /*
- * OpenMultiBoot Board Backend Host Conformance Suite (Phase 4 / WP1).
+ * OpenArmBoot Board Backend Host Conformance Suite (Phase 4 / WP1).
  *
  * Exercises the two portable BSP backends against injected RAM transports:
- *   - boards/generic-uefi-esp/omb_esp_backend.c   (OMBCv1, RAM-disk ESP)
- *   - boards/qualcomm-sdam-v2/omb_sdam_backend.c  (SDAM v2, RAM cell store)
+ *   - boards/generic-uefi-esp/oab_esp_backend.c   (OABCv1, RAM-disk ESP)
+ *   - boards/qualcomm-sdam-v2/oab_sdam_backend.c  (SDAM v2, RAM cell store)
  * The backend translation units stay freestanding (zero libc); libc is
  * used only here in the test and in the tiny injected RAM I/O
  * implementations. Picker-level integration is driven through the real
@@ -18,19 +18,19 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "openmultiboot/bootflag.h"
-#include "openmultiboot/bootguard.h"
-#include "openmultiboot/manifest.h"
-#include "openmultiboot/ombc_v1.h"
+#include "openarmboot/bootflag.h"
+#include "openarmboot/bootguard.h"
+#include "openarmboot/manifest.h"
+#include "openarmboot/oabc_v1.h"
 
-#include "../edk2/OpenMultiBootPkg/Include/Library/OpenMultiBootPickerLib.h"
-#include "../boards/generic-uefi-esp/omb_esp_backend.h"
-#include "../boards/qualcomm-sdam-v2/omb_sdam_backend.h"
+#include "../edk2/OpenArmBootPkg/Include/Library/OpenArmBootPickerLib.h"
+#include "../boards/generic-uefi-esp/oab_esp_backend.h"
+#include "../boards/qualcomm-sdam-v2/oab_sdam_backend.h"
 
 /* ---- Recorded event kinds (write-before-launch ordering checks) ---- */
 
 enum {
-    EV_CTRL_WRITE  = 1, /* OMBCv1 verified control write (RAM block write)   */
+    EV_CTRL_WRITE  = 1, /* OABCv1 verified control write (RAM block write)   */
     EV_GUARD_WRITE = 2, /* SDAM verified cell write (flag or guard byte)     */
     EV_LAUNCH      = 3,
     EV_POWER_OFF   = 4,
@@ -135,7 +135,7 @@ struct esp_probe {
     int      reboot_calls;
     int      fastboot_calls;
     int      launch_calls;
-    const struct omb_entry *launched[8];
+    const struct oab_entry *launched[8];
     int      launch_fail_next;     /* next launch() returns -1             */
     unsigned log_calls;
     char     last_log[96];
@@ -177,7 +177,7 @@ static void esp_probe_fastboot(void *ctx)
     ev_record(EV_FASTBOOT);
 }
 
-static int esp_probe_launch(void *ctx, const struct omb_entry *entry)
+static int esp_probe_launch(void *ctx, const struct oab_entry *entry)
 {
     struct esp_probe *p = (struct esp_probe *)ctx;
 
@@ -206,7 +206,7 @@ static void esp_probe_log(void *ctx, const char *msg)
 }
 
 /* Full platform table: every hook installed (static storage duration). */
-static const struct omb_esp_platform_ops g_esp_platform_full = {
+static const struct oab_esp_platform_ops g_esp_platform_full = {
     .ctx            = &g_esp_probe,
     .battery_mv     = esp_probe_battery_mv,
     .usb_present    = esp_probe_usb_present,
@@ -218,7 +218,7 @@ static const struct omb_esp_platform_ops g_esp_platform_full = {
 };
 
 /* Platform table WITHOUT launch (exercises the logged launch stub). */
-static const struct omb_esp_platform_ops g_esp_platform_nolaunch = {
+static const struct oab_esp_platform_ops g_esp_platform_nolaunch = {
     .ctx          = &g_esp_probe,
     .battery_mv   = esp_probe_battery_mv,
     .usb_present  = esp_probe_usb_present,
@@ -229,7 +229,7 @@ static const struct omb_esp_platform_ops g_esp_platform_nolaunch = {
 };
 
 /* SDAM platform table: same injected probe, static storage duration. */
-static const struct omb_sdam_platform_ops g_sdam_platform_full = {
+static const struct oab_sdam_platform_ops g_sdam_platform_full = {
     .ctx            = &g_esp_probe,
     .battery_mv     = esp_probe_battery_mv,
     .usb_present    = esp_probe_usb_present,
@@ -240,16 +240,16 @@ static const struct omb_sdam_platform_ops g_sdam_platform_full = {
     .log            = esp_probe_log
 };
 
-static struct omb_esp_io_ops g_esp_io = {
+static struct oab_esp_io_ops g_esp_io = {
     .ctx          = &g_esp_ram,
     .read_blocks  = esp_ram_read_blocks,
     .write_blocks = esp_ram_write_blocks,
     .control_lba  = ESP_CONTROL_LBA
 };
 
-static struct omb_esp_ctx     g_esp_ctx;
-static struct omb_esp_ctx     g_esp_ctx_nolaunch;
-static struct omb_backend_ops g_esp_backend;
+static struct oab_esp_ctx     g_esp_ctx;
+static struct oab_esp_ctx     g_esp_ctx_nolaunch;
+static struct oab_backend_ops g_esp_backend;
 
 static void esp_setup(void)
 {
@@ -267,7 +267,7 @@ static void esp_setup(void)
     g_esp_ctx_nolaunch.platform = &g_esp_platform_nolaunch;
 
     memset(&g_esp_backend, 0, sizeof(g_esp_backend));
-    omb_esp_backend_fill_ops(&g_esp_backend, &g_esp_ctx);
+    oab_esp_backend_fill_ops(&g_esp_backend, &g_esp_ctx);
 }
 
 /* =================== SDAM backend: RAM cell transport =================== */
@@ -312,16 +312,16 @@ static int sdam_ram_write_cell(void *ctx, unsigned offset, uint8_t value)
     return 0;
 }
 
-static struct omb_sdam_cell_ops g_sdam_cells = {
+static struct oab_sdam_cell_ops g_sdam_cells = {
     .ctx          = &g_sdam_ram,
     .read_cell    = sdam_ram_read_cell,
     .write_cell   = sdam_ram_write_cell,
-    .flag_offset  = OMB_BOOTFLAG_DEFAULT_OFFSET, /* 0x49 */
-    .guard_offset = OMB_GUARD_DEFAULT_OFFSET     /* 0x4A */
+    .flag_offset  = OAB_BOOTFLAG_DEFAULT_OFFSET, /* 0x49 */
+    .guard_offset = OAB_GUARD_DEFAULT_OFFSET     /* 0x4A */
 };
 
-static struct omb_sdam_ctx     g_sdam_ctx;
-static struct omb_backend_ops  g_sdam_backend;
+static struct oab_sdam_ctx     g_sdam_ctx;
+static struct oab_backend_ops  g_sdam_backend;
 
 static void sd_setup(void)
 {
@@ -336,7 +336,7 @@ static void sd_setup(void)
     g_sdam_ctx.platform = &g_sdam_platform_full;
 
     memset(&g_sdam_backend, 0, sizeof(g_sdam_backend));
-    omb_sdam_backend_fill_ops(&g_sdam_backend, &g_sdam_ctx);
+    oab_sdam_backend_fill_ops(&g_sdam_backend, &g_sdam_ctx);
 }
 
 /* ==================== Shared picker harness (both backends) ============== */
@@ -351,7 +351,7 @@ struct mock_ui {
 
 static struct mock_ui g_ui;
 
-static void ui_draw_frame(void *ctx, const struct omb_picker_view *view)
+static void ui_draw_frame(void *ctx, const struct oab_picker_view *view)
 {
     struct mock_ui *u = (struct mock_ui *)ctx;
 
@@ -380,7 +380,7 @@ static const char *ui_last_banner(const struct mock_ui *u)
     return u->banners[(u->banner_count - 1u) % 8u];
 }
 
-static const struct omb_ui_ops g_ui_ops = {
+static const struct oab_ui_ops g_ui_ops = {
     .ctx        = &g_ui,
     .draw_frame = ui_draw_frame,
     .banner     = ui_banner
@@ -388,64 +388,64 @@ static const struct omb_ui_ops g_ui_ops = {
 
 /* ---- Test manifest (generic ESP paths only) ---- */
 
-static const struct omb_entry g_entries[] = {
+static const struct oab_entry g_entries[] = {
     /* 0: macOS — persistent XNU, configured unguarded (strict one-shot). */
-    { "macos", "macOS", OMB_ENTRY_XNU, OMB_ROLE_PRIMARY, true,
-      "/EFI/OpenMultiBoot/Payloads/macos/macos.efi", 0, 0, 0, 0,
-      OMB_ACTION_NONE, true, OMB_GUARD_NEVER, 0 },
+    { "macos", "macOS", OAB_ENTRY_XNU, OAB_ROLE_PRIMARY, true,
+      "/EFI/OpenArmBoot/Payloads/macos/macos.efi", 0, 0, 0, 0,
+      OAB_ACTION_NONE, true, OAB_GUARD_NEVER, 0 },
     /* 1: Ubuntu — persistent Linux EFI stub, AUTO-guarded, rollback rescue. */
-    { "ubuntu", "Ubuntu", OMB_ENTRY_LINUX, OMB_ROLE_PRIMARY, true,
-      "/EFI/OpenMultiBoot/Payloads/ubuntu/ubuntu.efi", 0, 0, 0, 0,
-      OMB_ACTION_NONE, true, OMB_GUARD_AUTO, "rescue" },
+    { "ubuntu", "Ubuntu", OAB_ENTRY_LINUX, OAB_ROLE_PRIMARY, true,
+      "/EFI/OpenArmBoot/Payloads/ubuntu/ubuntu.efi", 0, 0, 0, 0,
+      OAB_ACTION_NONE, true, OAB_GUARD_AUTO, "rescue" },
     /* 2: rescue — enabled, persistent Linux ROLLBACK payload. */
-    { "rescue", "Rescue", OMB_ENTRY_LINUX, OMB_ROLE_ROLLBACK, true,
-      "/EFI/OpenMultiBoot/Payloads/rescue/rescue.efi", 0, 0, 0, 0,
-      OMB_ACTION_NONE, true, OMB_GUARD_AUTO, 0 },
+    { "rescue", "Rescue", OAB_ENTRY_LINUX, OAB_ROLE_ROLLBACK, true,
+      "/EFI/OpenArmBoot/Payloads/rescue/rescue.efi", 0, 0, 0, 0,
+      OAB_ACTION_NONE, true, OAB_GUARD_AUTO, 0 },
     /* 3: android — one-shot ACTION entry (write once + reboot). */
-    { "android", "Android", OMB_ENTRY_ACTION, OMB_ROLE_PRIMARY, true,
+    { "android", "Android", OAB_ENTRY_ACTION, OAB_ROLE_PRIMARY, true,
       0, 0, 0, 0, 0,
-      OMB_ACTION_ANDROID, false, OMB_GUARD_AUTO, 0 },
+      OAB_ACTION_ANDROID, false, OAB_GUARD_AUTO, 0 },
     /* 4: win — Windows: unguarded strict one-shot. */
-    { "win", "Windows", OMB_ENTRY_WINDOWS, OMB_ROLE_PRIMARY, true,
+    { "win", "Windows", OAB_ENTRY_WINDOWS, OAB_ROLE_PRIMARY, true,
       "/EFI/Microsoft/Boot/bootmgfw.efi", 0, 0, 0, 0,
-      OMB_ACTION_NONE, true, OMB_GUARD_NEVER, 0 },
+      OAB_ACTION_NONE, true, OAB_GUARD_NEVER, 0 },
     /* 5: maint — hidden from the main OS tiles. */
-    { "maint", "Maintenance", OMB_ENTRY_LINUX, OMB_ROLE_MAINTENANCE, true,
-      "/EFI/OpenMultiBoot/Payloads/maint/maint.efi", 0, 0, 0, 0,
-      OMB_ACTION_NONE, true, OMB_GUARD_AUTO, 0 }
+    { "maint", "Maintenance", OAB_ENTRY_LINUX, OAB_ROLE_MAINTENANCE, true,
+      "/EFI/OpenArmBoot/Payloads/maint/maint.efi", 0, 0, 0, 0,
+      OAB_ACTION_NONE, true, OAB_GUARD_AUTO, 0 }
 };
 
-static const struct omb_manifest g_manifest = {
-    OMB_MANIFEST_VERSION,
-    { "macos", 5, OMB_PICKER_GRAPHICAL, false, 180u, 2u, 3600u },
-    { OMB_BACKEND_ESP_FILE, 0x071u, 0x49u, 0x4Au, "EFI/OpenMultiBoot/ombc.bin" },
+static const struct oab_manifest g_manifest = {
+    OAB_MANIFEST_VERSION,
+    { "macos", 5, OAB_PICKER_GRAPHICAL, false, 180u, 2u, 3600u },
+    { OAB_BACKEND_ESP_FILE, 0x071u, 0x49u, 0x4Au, "EFI/OpenArmBoot/oabc.bin" },
     g_entries,
     sizeof(g_entries) / sizeof(g_entries[0])
 };
 
 /* SDAM v2 field -> entry-id mapping. */
-static const struct omb_sdam_mapping g_sdam_map = {
+static const struct oab_sdam_mapping g_sdam_map = {
     { 0, "android", "macos", "ubuntu" },
     { "macos", "android", "ubuntu", 0 }
 };
 
-static struct omb_picker_session g_sess;
+static struct oab_picker_session g_sess;
 
-static void start_session(enum omb_ctrl_flavor flavor, int32_t countdown_sec)
+static void start_session(enum oab_ctrl_flavor flavor, int32_t countdown_sec)
 {
-    struct omb_picker_config cfg;
+    struct oab_picker_config cfg;
 
     memset(&cfg, 0, sizeof(cfg));
     cfg.manifest      = &g_manifest;
     cfg.flavor        = flavor;
-    cfg.sdam          = (flavor == OMB_CTRL_FLAVOR_SDAM_V2) ? &g_sdam_map : 0;
+    cfg.sdam          = (flavor == OAB_CTRL_FLAVOR_SDAM_V2) ? &g_sdam_map : 0;
     cfg.countdown_sec = countdown_sec;
-    if (flavor == OMB_CTRL_FLAVOR_OMBC_V1) {
-        assert(omb_picker_init(&g_sess, &cfg, &g_esp_backend, &g_ui_ops)
-               == OMB_PICK_OK);
+    if (flavor == OAB_CTRL_FLAVOR_OABC_V1) {
+        assert(oab_picker_init(&g_sess, &cfg, &g_esp_backend, &g_ui_ops)
+               == OAB_PICK_OK);
     } else {
-        assert(omb_picker_init(&g_sess, &cfg, &g_sdam_backend, &g_ui_ops)
-               == OMB_PICK_OK);
+        assert(oab_picker_init(&g_sess, &cfg, &g_sdam_backend, &g_ui_ops)
+               == OAB_PICK_OK);
     }
 }
 
@@ -466,49 +466,49 @@ static const char *launched_id(unsigned i)
 
 static void test_esp_fresh_baseline_read(void)
 {
-    struct ombc_v1_block blk;
-    uint8_t              raw[OMBC_V1_SIZE];
+    struct oabc_v1_block blk;
+    uint8_t              raw[OABC_V1_SIZE];
     size_t               i;
 
     esp_setup(); /* fresh all-zero ESP region */
     memset(raw, 0xAAu, sizeof(raw));
-    assert(omb_esp_control_read(&g_esp_ctx, raw) == OMB_ESP_OK);
-    for (i = 0u; i < OMBC_V1_SIZE; i++) {
+    assert(oab_esp_control_read(&g_esp_ctx, raw) == OAB_ESP_OK);
+    for (i = 0u; i < OABC_V1_SIZE; i++) {
         assert(raw[i] == 0u); /* fixed-offset read of the zeroed region */
     }
     /* The all-zero wire buffer decodes as the clean baseline block. */
-    assert(ombc_v1_unpack(raw, &blk) == OMBC_OK);
-    assert(blk.version == OMBC_V1_VERSION);
+    assert(oabc_v1_unpack(raw, &blk) == OABC_OK);
+    assert(blk.version == OABC_V1_VERSION);
     assert(blk.once_id[0] == '\0');
     assert(blk.default_id[0] == '\0');
     assert(blk.guard_fail_count == 0u);
     assert(blk.flags == 0u);
     assert(g_esp_ctx.read_count == 1u);
     assert(g_esp_ctx.last_error == 0u);
-    assert(omb_esp_backend_ops_template.control_read == omb_esp_control_read);
-    assert(omb_esp_backend_ops_template.guard_read == 0); /* ESP flavor */
+    assert(oab_esp_backend_ops_template.control_read == oab_esp_control_read);
+    assert(oab_esp_backend_ops_template.guard_read == 0); /* ESP flavor */
 }
 
 static void test_esp_pack_write_readback_roundtrip(void)
 {
-    struct ombc_v1_block blk, dec;
-    uint8_t              raw[OMBC_V1_SIZE];
-    uint8_t              fresh[OMBC_V1_SIZE];
+    struct oabc_v1_block blk, dec;
+    uint8_t              raw[OABC_V1_SIZE];
+    uint8_t              fresh[OABC_V1_SIZE];
     size_t               i;
 
     esp_setup();
-    ombc_v1_init(&blk);
-    assert(ombc_v1_set_default(&blk, "macos") == OMBC_OK);
-    assert(ombc_v1_set_once(&blk, "win") == OMBC_OK);
-    assert(ombc_v1_pack(&blk, raw) == OMBC_OK);
+    oabc_v1_init(&blk);
+    assert(oabc_v1_set_default(&blk, "macos") == OABC_OK);
+    assert(oabc_v1_set_once(&blk, "win") == OABC_OK);
+    assert(oabc_v1_pack(&blk, raw) == OABC_OK);
 
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_OK);
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_OK);
     /* Storage matches the wire buffer byte-for-byte at the fixed offset... */
-    for (i = 0u; i < OMBC_V1_SIZE; i++) {
+    for (i = 0u; i < OABC_V1_SIZE; i++) {
         assert(g_esp_ram.data[ESP_CONTROL_LBA][i] == raw[i]);
     }
     /* ...and the rest of the dedicated block stays zero padding. */
-    for (i = OMBC_V1_SIZE; i < ESP_SECTOR_SIZE; i++) {
+    for (i = OABC_V1_SIZE; i < ESP_SECTOR_SIZE; i++) {
         assert(g_esp_ram.data[ESP_CONTROL_LBA][i] == 0u);
     }
     assert(g_esp_ram.writes == 1u);
@@ -516,43 +516,43 @@ static void test_esp_pack_write_readback_roundtrip(void)
     assert(g_esp_ctx.read_count == 1u); /* mandatory read-back of the write */
 
     memset(fresh, 0xAAu, sizeof(fresh));
-    assert(omb_esp_control_read(&g_esp_ctx, fresh) == OMB_ESP_OK);
+    assert(oab_esp_control_read(&g_esp_ctx, fresh) == OAB_ESP_OK);
     assert(g_esp_ctx.read_count == 2u); /* read-back + explicit read */
-    assert(memcmp(fresh, raw, OMBC_V1_SIZE) == 0);
-    assert(ombc_v1_unpack(fresh, &dec) == OMBC_OK);
+    assert(memcmp(fresh, raw, OABC_V1_SIZE) == 0);
+    assert(oabc_v1_unpack(fresh, &dec) == OABC_OK);
     assert(strcmp(dec.once_id, "win") == 0);
     assert(strcmp(dec.default_id, "macos") == 0);
 }
 
 static void test_esp_set_once_consume_roundtrip(void)
 {
-    struct ombc_v1_block blk, dec;
-    uint8_t              raw[OMBC_V1_SIZE];
+    struct oabc_v1_block blk, dec;
+    uint8_t              raw[OABC_V1_SIZE];
     uint32_t             gen0;
-    char                 target[OMBC_V1_ID_MAX_BYTES + 1u];
+    char                 target[OABC_V1_ID_MAX_BYTES + 1u];
     int                  mutated = 0;
 
     esp_setup();
-    ombc_v1_init(&blk);
-    assert(ombc_v1_set_default(&blk, "macos") == OMBC_OK);
-    assert(ombc_v1_set_once(&blk, "ubuntu") == OMBC_OK);
-    assert(ombc_v1_pack(&blk, raw) == OMBC_OK);
+    oabc_v1_init(&blk);
+    assert(oabc_v1_set_default(&blk, "macos") == OABC_OK);
+    assert(oabc_v1_set_once(&blk, "ubuntu") == OABC_OK);
+    assert(oabc_v1_pack(&blk, raw) == OABC_OK);
     gen0 = blk.generation;
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_OK);
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_OK);
 
-    assert(omb_esp_control_read(&g_esp_ctx, raw) == OMB_ESP_OK);
-    assert(ombc_v1_unpack(raw, &dec) == OMBC_OK);
+    assert(oab_esp_control_read(&g_esp_ctx, raw) == OAB_ESP_OK);
+    assert(oabc_v1_unpack(raw, &dec) == OABC_OK);
     assert(strcmp(dec.once_id, "ubuntu") == 0);
 
     /* Atomic set-once consume in memory, then verified write-back. */
-    assert(ombc_v1_consume_once(&dec, target, &mutated) == OMBC_OK);
+    assert(oabc_v1_consume_once(&dec, target, &mutated) == OABC_OK);
     assert(mutated == 1);
     assert(strcmp(target, "ubuntu") == 0);
-    assert(ombc_v1_pack(&dec, raw) == OMBC_OK);
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_OK);
+    assert(oabc_v1_pack(&dec, raw) == OABC_OK);
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_OK);
 
-    assert(omb_esp_control_read(&g_esp_ctx, raw) == OMB_ESP_OK);
-    assert(ombc_v1_unpack(raw, &dec) == OMBC_OK);
+    assert(oab_esp_control_read(&g_esp_ctx, raw) == OAB_ESP_OK);
+    assert(oabc_v1_unpack(raw, &dec) == OABC_OK);
     assert(dec.once_id[0] == '\0');           /* one-shot consumed         */
     assert(dec.generation > gen0);            /* generation bumped         */
     assert(strcmp(dec.default_id, "macos") == 0); /* default survives      */
@@ -560,61 +560,61 @@ static void test_esp_set_once_consume_roundtrip(void)
 
 static void test_esp_verified_write_readback_mismatch(void)
 {
-    struct ombc_v1_block blk;
-    uint8_t              raw[OMBC_V1_SIZE];
+    struct oabc_v1_block blk;
+    uint8_t              raw[OABC_V1_SIZE];
 
     esp_setup();
-    ombc_v1_init(&blk);
-    assert(ombc_v1_set_default(&blk, "macos") == OMBC_OK);
-    assert(ombc_v1_pack(&blk, raw) == OMBC_OK);
+    oabc_v1_init(&blk);
+    assert(oabc_v1_set_default(&blk, "macos") == OABC_OK);
+    assert(oabc_v1_pack(&blk, raw) == OABC_OK);
 
     /* The read-back lies exactly once: verification must fail. */
     g_esp_ram.tamper_next = 1;
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_ERR_VERIFY);
-    assert(g_esp_ctx.last_error == (unsigned)(-OMB_ESP_ERR_VERIFY));
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_ERR_VERIFY);
+    assert(g_esp_ctx.last_error == (unsigned)(-OAB_ESP_ERR_VERIFY));
     assert(g_esp_ctx.verify_fail_count == 1u);
     assert(strcmp(g_esp_probe.last_log, "esp: read-back verify mismatch") == 0);
 
     /* Next write verifies cleanly again (fault knob auto-disarmed). */
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_OK);
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_OK);
     assert(g_esp_ctx.last_error == 0u);
 }
 
 static void test_esp_write_io_error_propagates(void)
 {
-    struct ombc_v1_block blk;
-    uint8_t              raw[OMBC_V1_SIZE];
+    struct oabc_v1_block blk;
+    uint8_t              raw[OABC_V1_SIZE];
 
     esp_setup();
-    ombc_v1_init(&blk);
-    assert(ombc_v1_pack(&blk, raw) == OMBC_OK);
+    oabc_v1_init(&blk);
+    assert(oabc_v1_pack(&blk, raw) == OABC_OK);
 
     g_esp_ram.fail_write = 1;
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_ERR_IO);
-    assert(g_esp_ctx.last_error == (unsigned)(-OMB_ESP_ERR_IO));
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_ERR_IO);
+    assert(g_esp_ctx.last_error == (unsigned)(-OAB_ESP_ERR_IO));
     assert(strcmp(g_esp_probe.last_log, "esp: block write failed") == 0);
 
     g_esp_ram.fail_write = 0;
-    assert(omb_esp_control_write_verified(&g_esp_ctx, raw) == OMB_ESP_OK);
+    assert(oab_esp_control_write_verified(&g_esp_ctx, raw) == OAB_ESP_OK);
 }
 
 static void test_esp_read_io_error_control_read_fails(void)
 {
-    uint8_t raw[OMBC_V1_SIZE];
+    uint8_t raw[OABC_V1_SIZE];
 
     esp_setup();
     g_esp_ram.fail_read = 1;
-    assert(omb_esp_control_read(&g_esp_ctx, raw) == OMB_ESP_ERR_IO);
-    assert(g_esp_ctx.last_error == (unsigned)(-OMB_ESP_ERR_IO));
+    assert(oab_esp_control_read(&g_esp_ctx, raw) == OAB_ESP_ERR_IO);
+    assert(g_esp_ctx.last_error == (unsigned)(-OAB_ESP_ERR_IO));
 
     g_esp_ram.fail_read = 0;
-    assert(omb_esp_control_read(&g_esp_ctx, raw) == OMB_ESP_OK);
+    assert(oab_esp_control_read(&g_esp_ctx, raw) == OAB_ESP_OK);
 }
 
 static void test_esp_corrupt_region_unpack_fails(void)
 {
-    struct ombc_v1_block blk;
-    uint8_t              raw[OMBC_V1_SIZE];
+    struct oabc_v1_block blk;
+    uint8_t              raw[OABC_V1_SIZE];
     int                  rc;
     size_t               i;
 
@@ -623,11 +623,11 @@ static void test_esp_corrupt_region_unpack_fails(void)
         g_esp_ram.data[ESP_CONTROL_LBA][i] = 0x41u; /* foreign garbage */
     }
     /* Raw pass-through: the read still succeeds; the picker's unpack fails. */
-    assert(omb_esp_control_read(&g_esp_ctx, raw) == OMB_ESP_OK);
-    rc = ombc_v1_unpack(raw, &blk);
-    assert(rc != OMBC_OK);
-    assert((rc == OMBC_ERR_MAGIC) || (rc == OMBC_ERR_VERSION) ||
-           (rc == OMBC_ERR_CRC));
+    assert(oab_esp_control_read(&g_esp_ctx, raw) == OAB_ESP_OK);
+    rc = oabc_v1_unpack(raw, &blk);
+    assert(rc != OABC_OK);
+    assert((rc == OABC_ERR_MAGIC) || (rc == OABC_ERR_VERSION) ||
+           (rc == OABC_ERR_CRC));
 }
 
 static void test_esp_platform_hook_delegation(void)
@@ -636,73 +636,73 @@ static void test_esp_platform_hook_delegation(void)
     g_esp_probe.battery_mv  = 3900u;
     g_esp_probe.usb_present = 1;
 
-    assert(omb_esp_battery_mv(&g_esp_ctx) == 3900u);
-    assert(omb_esp_usb_present(&g_esp_ctx) == 1);
+    assert(oab_esp_battery_mv(&g_esp_ctx) == 3900u);
+    assert(oab_esp_usb_present(&g_esp_ctx) == 1);
 
-    omb_esp_power_off(&g_esp_ctx);
-    omb_esp_reboot(&g_esp_ctx);
-    omb_esp_enter_fastboot(&g_esp_ctx);
+    oab_esp_power_off(&g_esp_ctx);
+    oab_esp_reboot(&g_esp_ctx);
+    oab_esp_enter_fastboot(&g_esp_ctx);
     assert(g_esp_probe.power_off_calls == 1);
     assert(g_esp_probe.reboot_calls == 1);
     assert(g_esp_probe.fastboot_calls == 1);
 
-    assert(omb_esp_launch(&g_esp_ctx, &g_entries[0]) == 0);
+    assert(oab_esp_launch(&g_esp_ctx, &g_entries[0]) == 0);
     assert(g_esp_probe.launch_calls == 1);
     assert(g_esp_probe.launched[0] == &g_entries[0]);
 
     /* launch failure reporting (picker fallback arming). */
     g_esp_probe.launch_fail_next = 1;
-    assert(omb_esp_launch(&g_esp_ctx, &g_entries[1]) == -1);
+    assert(oab_esp_launch(&g_esp_ctx, &g_entries[1]) == -1);
 
     /* Missing launch hook: logged stub reports boot failure. */
-    assert(omb_esp_launch(&g_esp_ctx_nolaunch, &g_entries[0]) == -1);
+    assert(oab_esp_launch(&g_esp_ctx_nolaunch, &g_entries[0]) == -1);
     assert(g_esp_probe.launch_calls == 2); /* NULL hook never called */
     assert(strcmp(g_esp_probe.last_log, "esp: launch hook not installed") == 0);
     assert(g_esp_probe.log_calls >= 1u);
 
     /* NULL platform entirely: sensors report unknown, actions are no-ops. */
     {
-        struct omb_esp_ctx bare;
+        struct oab_esp_ctx bare;
 
         memset(&bare, 0, sizeof(bare));
         bare.io = &g_esp_io;
-        assert(omb_esp_battery_mv(&bare) == 0u);
-        assert(omb_esp_usb_present(&bare) == 0);
-        omb_esp_power_off(&bare);
-        omb_esp_reboot(&bare);
+        assert(oab_esp_battery_mv(&bare) == 0u);
+        assert(oab_esp_usb_present(&bare) == 0);
+        oab_esp_power_off(&bare);
+        oab_esp_reboot(&bare);
         assert(g_esp_probe.power_off_calls == 1); /* unchanged: no-op */
     }
 }
 
 static void test_esp_picker_one_shot_consume_roundtrip(void)
 {
-    struct ombc_v1_block blk, dec;
-    uint8_t              raw[OMBC_V1_SIZE];
+    struct oabc_v1_block blk, dec;
+    uint8_t              raw[OABC_V1_SIZE];
     uint32_t             gen0;
     unsigned             writes_after_init;
     int                  w, l;
 
     esp_setup();
-    ombc_v1_init(&blk);
-    assert(ombc_v1_set_default(&blk, "macos") == OMBC_OK);
-    assert(ombc_v1_set_once(&blk, "ubuntu") == OMBC_OK);
-    assert(ombc_v1_pack(&blk, raw) == OMBC_OK);
-    memcpy(g_esp_ram.data[ESP_CONTROL_LBA], raw, OMBC_V1_SIZE);
+    oabc_v1_init(&blk);
+    assert(oabc_v1_set_default(&blk, "macos") == OABC_OK);
+    assert(oabc_v1_set_once(&blk, "ubuntu") == OABC_OK);
+    assert(oabc_v1_pack(&blk, raw) == OABC_OK);
+    memcpy(g_esp_ram.data[ESP_CONTROL_LBA], raw, OABC_V1_SIZE);
     gen0 = blk.generation;
 
-    start_session(OMB_CTRL_FLAVOR_OMBC_V1, 5);
+    start_session(OAB_CTRL_FLAVOR_OABC_V1, 5);
 
     /* ONE_SHOT consumed during init: the cleared cell is written back
      * FIRST, verified through the real ESP backend transport. */
     assert(g_esp_ram.writes == 1u);
-    assert(ombc_v1_unpack(g_esp_ram.data[ESP_CONTROL_LBA], &dec) == OMBC_OK);
+    assert(oabc_v1_unpack(g_esp_ram.data[ESP_CONTROL_LBA], &dec) == OABC_OK);
     assert(dec.once_id[0] == '\0');
     assert(dec.generation > gen0);
     assert(strcmp(dec.default_id, "macos") == 0);
-    assert(omb_picker_effective_next(&g_sess) == &g_entries[1]);
+    assert(oab_picker_effective_next(&g_sess) == &g_entries[1]);
 
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_RUNNING);
-    assert(omb_picker_poll(&g_sess, 5000u) == OMB_PR_LAUNCH_STARTED);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_RUNNING);
+    assert(oab_picker_poll(&g_sess, 5000u) == OAB_PR_LAUNCH_STARTED);
     assert(g_esp_probe.launch_calls == 1u);
     assert(strcmp(launched_id(0u), "ubuntu") == 0);
     w = ev_find(EV_CTRL_WRITE);
@@ -713,10 +713,10 @@ static void test_esp_picker_one_shot_consume_roundtrip(void)
      * default boots without touching the ESP storage at all. */
     ui_reset();
     writes_after_init = g_esp_ram.writes;
-    start_session(OMB_CTRL_FLAVOR_OMBC_V1, 5);
+    start_session(OAB_CTRL_FLAVOR_OABC_V1, 5);
     assert(g_esp_ram.writes == writes_after_init);
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_RUNNING);
-    assert(omb_picker_poll(&g_sess, 5000u) == OMB_PR_LAUNCH_STARTED);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_RUNNING);
+    assert(oab_picker_poll(&g_sess, 5000u) == OAB_PR_LAUNCH_STARTED);
     assert(strcmp(launched_id(1u), "macos") == 0);
     assert(g_esp_ram.writes == writes_after_init);
 }
@@ -730,13 +730,13 @@ static void test_esp_picker_corrupt_cell_refuses_writes(void)
         g_esp_ram.data[ESP_CONTROL_LBA][i] = 0x41u;
     }
 
-    start_session(OMB_CTRL_FLAVOR_OMBC_V1, 5);
+    start_session(OAB_CTRL_FLAVOR_OABC_V1, 5);
     assert(g_ui.banner_count >= 1u);
     assert(strstr(ui_last_banner(&g_ui), "corrupt") != 0);
     assert(g_sess.control_refused == 1);
-    assert(omb_picker_set_next(&g_sess, "ubuntu") == OMB_PICK_ERR_POLICY);
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_RUNNING);
-    assert(omb_picker_poll(&g_sess, 5000u) == OMB_PR_LAUNCH_STARTED);
+    assert(oab_picker_set_next(&g_sess, "ubuntu") == OAB_PICK_ERR_POLICY);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_RUNNING);
+    assert(oab_picker_poll(&g_sess, 5000u) == OAB_PR_LAUNCH_STARTED);
     assert(strcmp(launched_id(0u), "macos") == 0); /* manifest default */
     /* Whole session: the corrupt region is NEVER written back. */
     assert(g_esp_ram.writes == 0u);
@@ -750,13 +750,13 @@ static void test_esp_picker_io_error_refuses_cell(void)
     esp_setup();
     g_esp_ram.fail_read = 1; /* control region unreadable */
 
-    start_session(OMB_CTRL_FLAVOR_OMBC_V1, 5);
+    start_session(OAB_CTRL_FLAVOR_OABC_V1, 5);
     assert(g_ui.banner_count >= 1u);
     assert(strstr(ui_last_banner(&g_ui), "control unavailable") != 0);
     assert(g_sess.control_refused == 1);
-    assert(omb_picker_set_default(&g_sess, "ubuntu") == OMB_PICK_ERR_POLICY);
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_RUNNING);
-    assert(omb_picker_poll(&g_sess, 5000u) == OMB_PR_LAUNCH_STARTED);
+    assert(oab_picker_set_default(&g_sess, "ubuntu") == OAB_PICK_ERR_POLICY);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_RUNNING);
+    assert(oab_picker_poll(&g_sess, 5000u) == OAB_PR_LAUNCH_STARTED);
     assert(strcmp(launched_id(0u), "macos") == 0); /* manifest default */
     assert(g_esp_ram.writes == 0u); /* refused: never written */
 }
@@ -769,13 +769,13 @@ static void test_sdam_clean_baseline_read(void)
     uint8_t guard = 0xFFu;
 
     sd_setup(); /* fresh all-zero cells */
-    assert(omb_sdam_guard_read(&g_sdam_ctx, &flag, &guard) == OMB_SDAM_OK);
+    assert(oab_sdam_guard_read(&g_sdam_ctx, &flag, &guard) == OAB_SDAM_OK);
     assert(flag == 0x00u); /* canonical clean flag */
     assert(guard == 0x00u); /* clean guard */
     assert(g_sdam_ram.reads == 2u); /* one byte each at 0x49 and 0x4A */
     assert(g_sdam_ctx.last_error == 0u);
-    assert(omb_sdam_backend_ops_template.control_read == 0); /* SDAM flavor */
-    assert(omb_sdam_backend_ops_template.guard_read == omb_sdam_guard_read);
+    assert(oab_sdam_backend_ops_template.control_read == 0); /* SDAM flavor */
+    assert(oab_sdam_backend_ops_template.guard_read == oab_sdam_guard_read);
 }
 
 static void test_sdam_flag_apply_roundtrip(void)
@@ -787,36 +787,36 @@ static void test_sdam_flag_apply_roundtrip(void)
 
     sd_setup();
 
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_ONCE_UBUNTU, &new_flag)
-           == OMB_SDAM_OK);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_ONCE_UBUNTU, &new_flag)
+           == OAB_SDAM_OK);
     assert(new_flag == 0xE3u); /* ONCE=UBUNTU, DEFAULT=MACOS */
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0xE3u);
-    assert(sdam_ram_read_cell(&g_sdam_ram, OMB_BOOTFLAG_DEFAULT_OFFSET, &back) == 0);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0xE3u);
+    assert(sdam_ram_read_cell(&g_sdam_ram, OAB_BOOTFLAG_DEFAULT_OFFSET, &back) == 0);
     assert(back == 0xE3u); /* read-back proves the verified write */
-    assert(omb_bootflag_decode(new_flag, &once_f, &def_f) == 0);
-    assert(once_f == (unsigned)OMB_ONCE_UBUNTU);
-    assert(def_f == (unsigned)OMB_DEF_MACOS);
+    assert(oab_bootflag_decode(new_flag, &once_f, &def_f) == 0);
+    assert(once_f == (unsigned)OAB_ONCE_UBUNTU);
+    assert(def_f == (unsigned)OAB_DEF_MACOS);
 
     /* A DEFAULT request preserves any pending ONCE field (v2 semantics). */
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_DEFAULT_UBUNTU, &new_flag)
-           == OMB_SDAM_OK);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_DEFAULT_UBUNTU, &new_flag)
+           == OAB_SDAM_OK);
     assert(new_flag == 0xEBu); /* ONCE=UBUNTU, DEFAULT=UBUNTU */
-    assert(omb_bootflag_decode(new_flag, &once_f, &def_f) == 0);
-    assert(once_f == (unsigned)OMB_ONCE_UBUNTU);
-    assert(def_f == (unsigned)OMB_DEF_UBUNTU);
+    assert(oab_bootflag_decode(new_flag, &once_f, &def_f) == 0);
+    assert(once_f == (unsigned)OAB_ONCE_UBUNTU);
+    assert(def_f == (unsigned)OAB_DEF_UBUNTU);
 
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_ONCE_ANDROID, &new_flag)
-           == OMB_SDAM_OK);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_ONCE_ANDROID, &new_flag)
+           == OAB_SDAM_OK);
     assert(new_flag == 0xE9u); /* ONCE=ANDROID, DEFAULT=UBUNTU */
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0xE9u);
-    assert(omb_bootflag_decode(new_flag, &once_f, &def_f) == 0);
-    assert(once_f == (unsigned)OMB_ONCE_ANDROID);
-    assert(def_f == (unsigned)OMB_DEF_UBUNTU);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0xE9u);
+    assert(oab_bootflag_decode(new_flag, &once_f, &def_f) == 0);
+    assert(once_f == (unsigned)OAB_ONCE_ANDROID);
+    assert(def_f == (unsigned)OAB_DEF_UBUNTU);
 
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_RESET, &new_flag)
-           == OMB_SDAM_OK);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_RESET, &new_flag)
+           == OAB_SDAM_OK);
     assert(new_flag == 0x00u); /* canonical clean state */
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
     /* Every write above was atomic with read-back verification. */
     assert(g_sdam_ctx.verify_fail_count == 0u);
 }
@@ -826,13 +826,13 @@ static void test_sdam_flag_apply_foreign_refused(void)
     unsigned new_flag = 99u;
 
     sd_setup();
-    g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] = 0x13u; /* foreign byte */
+    g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] = 0x13u; /* foreign byte */
 
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_ONCE_UBUNTU, &new_flag)
-           == OMB_SDAM_ERR_APPLY);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_ONCE_UBUNTU, &new_flag)
+           == OAB_SDAM_ERR_APPLY);
     assert(g_sdam_ram.writes == 0u);        /* foreign: never written */
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0x13u);
-    assert(g_sdam_ctx.last_error == (unsigned)(-OMB_SDAM_ERR_APPLY));
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0x13u);
+    assert(g_sdam_ctx.last_error == (unsigned)(-OAB_SDAM_ERR_APPLY));
 }
 
 static void test_sdam_reserved_windows_requests_refused(void)
@@ -841,12 +841,12 @@ static void test_sdam_reserved_windows_requests_refused(void)
 
     sd_setup(); /* clean baseline flag 0x00 */
 
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_ONCE_WINDOWS, &new_flag)
-           == OMB_SDAM_ERR_APPLY);
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_DEFAULT_WINDOWS, &new_flag)
-           == OMB_SDAM_ERR_APPLY);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_ONCE_WINDOWS, &new_flag)
+           == OAB_SDAM_ERR_APPLY);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_DEFAULT_WINDOWS, &new_flag)
+           == OAB_SDAM_ERR_APPLY);
     assert(g_sdam_ram.writes == 0u);
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
 }
 
 static void test_sdam_foreign_guard_refuses_flag_write(void)
@@ -854,16 +854,16 @@ static void test_sdam_foreign_guard_refuses_flag_write(void)
     unsigned new_flag = 99u;
 
     sd_setup();
-    g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] = 0x00u; /* owned flag */
-    g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET]    = 0x77u; /* foreign guard */
+    g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] = 0x00u; /* owned flag */
+    g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET]    = 0x77u; /* foreign guard */
 
     /* The (flag, guard) pair write would rewrite the foreign guard byte,
      * so the WHOLE write is refused (Spec 02 "never write foreign"). */
-    assert(omb_sdam_flag_apply(&g_sdam_ctx, OMB_REQ_DEFAULT_UBUNTU, &new_flag)
-           == OMB_SDAM_ERR_GUARD_FOREIGN);
+    assert(oab_sdam_flag_apply(&g_sdam_ctx, OAB_REQ_DEFAULT_UBUNTU, &new_flag)
+           == OAB_SDAM_ERR_GUARD_FOREIGN);
     assert(g_sdam_ram.writes == 0u);
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x77u);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x77u);
 }
 
 static void test_sdam_guard_write_readback_verified(void)
@@ -871,10 +871,10 @@ static void test_sdam_guard_write_readback_verified(void)
     sd_setup();
 
     /* Both cells written and read back exactly. */
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x51u)
-           == OMB_SDAM_OK);
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0xE8u);
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x51u);
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x51u)
+           == OAB_SDAM_OK);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0xE8u);
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x51u);
     assert(g_sdam_ram.writes == 2u); /* flag + guard, each verified */
     assert(g_sdam_ctx.write_count == 2u);
     assert(g_sdam_ctx.last_error == 0u);
@@ -882,109 +882,109 @@ static void test_sdam_guard_write_readback_verified(void)
     /* A lying read-back on the flag cell must fail verification and abort
      * before the guard cell is touched. */
     g_sdam_ram.tamper_next = 1;
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE9u, 0x56u)
-           == OMB_SDAM_ERR_VERIFY);
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE9u, 0x56u)
+           == OAB_SDAM_ERR_VERIFY);
     assert(g_sdam_ctx.verify_fail_count == 1u);
-    assert(g_sdam_ctx.last_error == (unsigned)(-OMB_SDAM_ERR_VERIFY));
+    assert(g_sdam_ctx.last_error == (unsigned)(-OAB_SDAM_ERR_VERIFY));
     assert(strcmp(g_esp_probe.last_log, "sdam: read-back verify mismatch") == 0);
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x51u); /* untouched */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x51u); /* untouched */
 
     /* I/O failure on the transport propagates. */
     g_sdam_ram.fail_write = 1;
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE9u, 0x56u)
-           == OMB_SDAM_ERR_IO);
-    assert(g_sdam_ctx.last_error == (unsigned)(-OMB_SDAM_ERR_IO));
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE9u, 0x56u)
+           == OAB_SDAM_ERR_IO);
+    assert(g_sdam_ctx.last_error == (unsigned)(-OAB_SDAM_ERR_IO));
     g_sdam_ram.fail_write = 0;
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE9u, 0x56u)
-           == OMB_SDAM_OK);
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE9u, 0x56u)
+           == OAB_SDAM_OK);
 }
 
 static void test_sdam_guard_step_escalation_chain(void)
 {
-    struct omb_guard_decision d;
+    struct oab_guard_decision d;
 
     sd_setup(); /* clean guard 0x00, battery healthy, no USB */
 
     /* Step 1: clean baseline arms the primary boot (0x00 -> 0x51). */
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 0, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_NORMAL);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 0, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_NORMAL);
     assert(d.write_byte == 1);
-    assert(d.next_byte == omb_guard_encode(1u, 0u)); /* 0x51 */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x51u);
+    assert(d.next_byte == oab_guard_encode(1u, 0u)); /* 0x51 */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x51u);
 
     /* Step 2: failure #1 with a verified rollback -> 0x51 -> 0x56. */
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_ROLLBACK);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_ROLLBACK);
     assert(d.prev_count == 1u);
-    assert(d.next_byte == omb_guard_encode(2u, OMB_GUARD_FLAG_ROLLBACK)); /* 0x56 */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x56u);
+    assert(d.next_byte == oab_guard_encode(2u, OAB_GUARD_FLAG_ROLLBACK)); /* 0x56 */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x56u);
 
     /* Step 3: failure #2, USB absent -> halt SHUTDOWN with 0x58 so the
      * next manual power-on is not locked out. */
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_HALT_SHUTDOWN);
-    assert(d.next_byte == omb_guard_encode(0u, OMB_GUARD_FLAG_LAST_FAIL)); /* 0x58 */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x58u);
-    assert(omb_guard_count(0x58u) == 0u);
-    assert((omb_guard_flags(0x58u) & OMB_GUARD_FLAG_LAST_FAIL) != 0u);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_HALT_SHUTDOWN);
+    assert(d.next_byte == oab_guard_encode(0u, OAB_GUARD_FLAG_LAST_FAIL)); /* 0x58 */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x58u);
+    assert(oab_guard_count(0x58u) == 0u);
+    assert((oab_guard_flags(0x58u) & OAB_GUARD_FLAG_LAST_FAIL) != 0u);
 
     /* Manual power-on again: 0x58 re-arms 0x51, never a permanent lockout. */
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 0, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_NORMAL);
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x51u);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 0, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_NORMAL);
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x51u);
 
     /* Guard steps NEVER touch the boot flag cell. */
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0x00u);
 }
 
 static void test_sdam_guard_step_low_battery_override(void)
 {
-    struct omb_guard_decision d;
+    struct oab_guard_decision d;
 
     /* Tripped state: count=2 + USING_ROLLBACK (0x56), USB connected. */
     sd_setup();
     g_esp_probe.usb_present = 1;
     g_esp_probe.battery_mv  = 4200u;
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x56u) == OMB_SDAM_OK);
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_HALT_FASTBOOT); /* USB + healthy: fastboot halt */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x58u);
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x56u) == OAB_SDAM_OK);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_HALT_FASTBOOT); /* USB + healthy: fastboot halt */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x58u);
 
     /* Low battery (< 3600 mV) overrides USB: forced clean shutdown. */
     sd_setup();
     g_esp_probe.usb_present = 1;
     g_esp_probe.battery_mv  = 3400u;
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x56u) == OMB_SDAM_OK);
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_HALT_SHUTDOWN);
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x58u);
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x56u) == OAB_SDAM_OK);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_HALT_SHUTDOWN);
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x58u);
 
     /* Unknown voltage (0 mV) is treated as "not low": USB branch wins. */
     sd_setup();
     g_esp_probe.usb_present = 1;
     g_esp_probe.battery_mv  = 0u;
-    assert(omb_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x56u) == OMB_SDAM_OK);
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_HALT_FASTBOOT);
+    assert(oab_sdam_guard_write_verified(&g_sdam_ctx, 0xE8u, 0x56u) == OAB_SDAM_OK);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_HALT_FASTBOOT);
 }
 
 static void test_sdam_guard_step_foreign_bypass(void)
 {
-    struct omb_guard_decision d;
+    struct oab_guard_decision d;
 
     sd_setup();
-    g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] = 0x00u; /* owned flag */
-    g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET]    = 0x01u; /* foreign guard */
+    g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] = 0x00u; /* owned flag */
+    g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET]    = 0x01u; /* foreign guard */
 
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_OK);
-    assert(d.action == OMB_BG_FOREIGN_BYPASS);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_OK);
+    assert(d.action == OAB_BG_FOREIGN_BYPASS);
     assert(d.write_byte == 0);           /* foreign: never written */
     assert(g_sdam_ram.writes == 0u);     /* zero cell writes total */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x01u);
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x01u);
 
     /* Transport failure still propagates as an error, not a bypass. */
     g_sdam_ram.fail_read = 1;
-    assert(omb_sdam_guard_step(&g_sdam_ctx, 1, &d) == OMB_SDAM_ERR_IO);
+    assert(oab_sdam_guard_step(&g_sdam_ctx, 1, &d) == OAB_SDAM_ERR_IO);
     assert(strcmp(g_esp_probe.last_log, "sdam: cell read failed") == 0);
 }
 
@@ -994,52 +994,52 @@ static void test_sdam_picker_escalation_chain(void)
 
     /* DEFAULT=UBUNTU flag byte (0xE8), clean guard: auto-boot ubuntu. */
     sd_setup();
-    g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] = 0xE8u;
+    g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] = 0xE8u;
     g_esp_probe.usb_present = 1;
     g_esp_probe.battery_mv  = 4200u;
 
     /* ---- Session 1: first fail commits 0x51 BEFORE the launch. ---- */
     g_esp_probe.launch_fail_next = 1;
-    start_session(OMB_CTRL_FLAVOR_SDAM_V2, 5);
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_RUNNING);
-    assert(omb_picker_poll(&g_sess, 5000u) == OMB_PR_LAUNCH_FAILED);
+    start_session(OAB_CTRL_FLAVOR_SDAM_V2, 5);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_RUNNING);
+    assert(oab_picker_poll(&g_sess, 5000u) == OAB_PR_LAUNCH_FAILED);
     assert(g_esp_probe.launch_calls == 1u);
     assert(strcmp(launched_id(0u), "ubuntu") == 0);
     w = ev_find(EV_GUARD_WRITE);
     l = ev_find(EV_LAUNCH);
     assert((w >= 0) && (l >= 0) && (w < l)); /* guard commit before launch */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET] == 0x51u);
-    assert(g_sdam_ram.cells[OMB_BOOTFLAG_DEFAULT_OFFSET] == 0xE8u); /* kept */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET] == 0x51u);
+    assert(g_sdam_ram.cells[OAB_BOOTFLAG_DEFAULT_OFFSET] == 0xE8u); /* kept */
 
     /* ---- Session 2: escalation to rollback rescue commits 0x56 first. ---- */
     ev_reset();
     memset(&g_ui, 0, sizeof(g_ui));
     g_esp_probe.launch_fail_next = 1;
-    start_session(OMB_CTRL_FLAVOR_SDAM_V2, 5);
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_RUNNING);
-    assert(omb_picker_poll(&g_sess, 5000u) == OMB_PR_LAUNCH_FAILED);
+    start_session(OAB_CTRL_FLAVOR_SDAM_V2, 5);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_RUNNING);
+    assert(oab_picker_poll(&g_sess, 5000u) == OAB_PR_LAUNCH_FAILED);
     assert(g_esp_probe.launch_calls == 2u); /* probe counters accumulate */
     assert(strcmp(launched_id(1u), "rescue") == 0); /* rollback wins */
     w = ev_find(EV_GUARD_WRITE);
     l = ev_find(EV_LAUNCH);
     assert((w >= 0) && (l >= 0) && (w < l));
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET]
-           == omb_guard_encode(2u, OMB_GUARD_FLAG_ROLLBACK)); /* 0x56 */
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET]
+           == oab_guard_encode(2u, OAB_GUARD_FLAG_ROLLBACK)); /* 0x56 */
 
     /* ---- Session 3: third trip halts to fastboot, NEVER launches. ---- */
     ev_reset();
     memset(&g_ui, 0, sizeof(g_ui));
-    start_session(OMB_CTRL_FLAVOR_SDAM_V2, 5);
-    assert(omb_picker_poll(&g_sess, 0u) == OMB_PR_REBOOT_TO_FASTBOOT);
+    start_session(OAB_CTRL_FLAVOR_SDAM_V2, 5);
+    assert(oab_picker_poll(&g_sess, 0u) == OAB_PR_REBOOT_TO_FASTBOOT);
     assert(g_esp_probe.fastboot_calls == 1);
     assert(g_esp_probe.launch_calls == 2u); /* no launch this session */
     assert(ev_find(EV_LAUNCH) == -1);
     w = ev_find(EV_GUARD_WRITE);
     l = ev_find(EV_FASTBOOT);
     assert((w >= 0) && (l >= 0) && (w < l)); /* 0x58 committed before halt */
-    assert(g_sdam_ram.cells[OMB_GUARD_DEFAULT_OFFSET]
-           == omb_guard_encode(0u, OMB_GUARD_FLAG_LAST_FAIL)); /* 0x58 */
-    assert(omb_picker_poll(&g_sess, 123456u) == OMB_PR_REBOOT_TO_FASTBOOT);
+    assert(g_sdam_ram.cells[OAB_GUARD_DEFAULT_OFFSET]
+           == oab_guard_encode(0u, OAB_GUARD_FLAG_LAST_FAIL)); /* 0x58 */
+    assert(oab_picker_poll(&g_sess, 123456u) == OAB_PR_REBOOT_TO_FASTBOOT);
 
     /* Backend diagnostics stayed clean the whole chain. */
     assert(g_sdam_ctx.verify_fail_count == 0u);
@@ -1059,7 +1059,7 @@ static void run_case(const char *name, void (*fn)(void))
 
 int main(void)
 {
-    assert(omb_manifest_validate(&g_manifest) == OMB_MERR_OK);
+    assert(oab_manifest_validate(&g_manifest) == OAB_MERR_OK);
 
     run_case("esp_fresh_baseline_read", test_esp_fresh_baseline_read);
     run_case("esp_pack_write_readback_roundtrip",

@@ -1,6 +1,6 @@
-# Generic UEFI ESP Backend (portable OMBCv1 flavor)
+# Generic UEFI ESP Backend (portable OABCv1 flavor)
 
-A complete, portable `OMB_BACKEND_OPS` implementation of the OMBCv1 control
+A complete, portable `OAB_BACKEND_OPS` implementation of the OABCv1 control
 flavor (Spec 02 Profile B): the 64-byte control block lives as a fixed
 region at the start of one block on a FAT32 EFI System Partition. The
 backend is fully freestanding-friendly — zero libc calls, zero heap, all
@@ -11,15 +11,15 @@ for UEFI DXE/BDS firmware and for host unit tests with a RAM disk.
 
 | File | Purpose |
 | --- | --- |
-| `omb_esp_backend.h` | Backend contract: injected block transport + platform hooks. |
-| `omb_esp_backend.c` | Zero-libc, zero-heap implementation of the OMBCv1 ESP flavor. |
+| `oab_esp_backend.h` | Backend contract: injected block transport + platform hooks. |
+| `oab_esp_backend.c` | Zero-libc, zero-heap implementation of the OABCv1 ESP flavor. |
 | `board.toml` | Board metadata (ESP path, control LBA, guard policy). |
-| `multiboot.example.toml` | Minimal valid manifest (`backend = "esp-file"`). |
+| `armboot.example.toml` | Minimal valid manifest (`backend = "esp-file"`). |
 
 ## Integration steps (any UEFI platform)
 
 1. Expose the fixed control region as block I/O. The pre-allocated,
-   contiguous file `EFI/OpenMultiBoot/ombc.bin` is mapped to LBAs relative
+   contiguous file `EFI/OpenArmBoot/oabc.bin` is mapped to LBAs relative
    to the ESP partition start; the first byte of the file is `control_lba`.
    Wrap `EFI_BLOCK_IO_PROTOCOL` (or your platform's block layer):
 
@@ -27,7 +27,7 @@ for UEFI DXE/BDS firmware and for host unit tests with a RAM disk.
    static int my_read_blocks(void *ctx, uint64_t lba, uint8_t *buf, uint32_t count);
    static int my_write_blocks(void *ctx, uint64_t lba, const uint8_t *buf, uint32_t count);
 
-   static struct omb_esp_io_ops g_io = {
+   static struct oab_esp_io_ops g_io = {
        .ctx          = &my_block_ctx,
        .read_blocks  = my_read_blocks,   /* EFI_BLOCK_IO_PROTOCOL ReadBlocks */
        .write_blocks = my_write_blocks,  /* EFI_BLOCK_IO_PROTOCOL WriteBlocks */
@@ -35,7 +35,7 @@ for UEFI DXE/BDS firmware and for host unit tests with a RAM disk.
    };
    ```
 
-   The 64-byte OMBCv1 block is stored at the start of the block at
+   The 64-byte OABCv1 block is stored at the start of the block at
    `control_lba`; the rest of that dedicated block is zero padding. The
    block size may be 512 bytes or larger (`count = 1` is always used).
 
@@ -46,32 +46,32 @@ for UEFI DXE/BDS firmware and for host unit tests with a RAM disk.
    [../../docs/INTEGRATION-GUIDE.md](../../docs/INTEGRATION-GUIDE.md)).
 
 3. Build the vtable and start the picker session (static storage only,
-   nothing may move after `omb_picker_init`):
+   nothing may move after `oab_picker_init`):
 
    ```c
-   static struct omb_esp_ctx    g_esp_ctx;   /* zeroed at start */
-   static struct omb_backend_ops g_backend;
+   static struct oab_esp_ctx    g_esp_ctx;   /* zeroed at start */
+   static struct oab_backend_ops g_backend;
 
    g_esp_ctx.io = &g_io;
-   g_esp_ctx.platform = &g_platform; /* your omb_esp_platform_ops */
-   omb_esp_backend_fill_ops(&g_backend, &g_esp_ctx);
+   g_esp_ctx.platform = &g_platform; /* your oab_esp_platform_ops */
+   oab_esp_backend_fill_ops(&g_backend, &g_esp_ctx);
 
-   cfg.flavor = OMB_CTRL_FLAVOR_OMBC_V1;
-   omb_picker_init(&session, &cfg, &g_backend, &ui_ops);
+   cfg.flavor = OAB_CTRL_FLAVOR_OABC_V1;
+   oab_picker_init(&session, &cfg, &g_backend, &ui_ops);
    ```
 
 The raw 64-byte wire buffer is passed through unmodified on read: the
-picker performs `ombc_v1_unpack`, the CRC-32 check and the strict
+picker performs `oabc_v1_unpack`, the CRC-32 check and the strict
 corrupt-cell refusal (a corrupt or unreadable region is never written back).
 Every write is atomic with read-back verification
 (write block, read it back, byte-for-byte compare) per the Spec 05
-safe-write protocol; a read-back mismatch returns `OMB_ESP_ERR_VERIFY`
+safe-write protocol; a read-back mismatch returns `OAB_ESP_ERR_VERIFY`
 and the picker refuses the control cell instead of launching.
 
 ## Verify
 
 ```bash
-python3 tools/multiboot_validate.py boards/generic-uefi-esp/multiboot.example.toml
+python3 tools/armboot_validate.py boards/generic-uefi-esp/armboot.example.toml
 python3 -m unittest discover -s tests    # host conformance suites
 ```
 

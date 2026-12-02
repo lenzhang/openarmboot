@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 """
-OpenMultiBoot v1.0 Automated Conformance Test Suite.
+OpenArmBoot v1.0 Automated Conformance Test Suite.
 
 Covers:
-  - Suite A: Spec 01 Manifest Schema & Semantic Invariants (`tools/multiboot_validate.py`)
+  - Suite A: Spec 01 Manifest Schema & Semantic Invariants (`tools/armboot_validate.py`)
   - Suite B: Spec 02 SDAM v2 Boot Flag Bit-Exact Codec, Atomicity, & Selector Matrix
-  - Suite C: Spec 02 Generic 64-byte Control Block (`OMBCv1`) & Corruption Refusal
+  - Suite C: Spec 02 Generic 64-byte Control Block (`OABCv1`) & Corruption Refusal
   - Suite D: Spec 02 Anti-Bootloop & Battery-Safe Health Guard FSM
   - Suite E: CLI End-to-End Integration & Standard Exit Codes
 """
@@ -51,7 +51,7 @@ from tools.bootctl_sim import (  # noqa: E402
     sdam_select,
     simulate_guard_sequence,
 )
-from tools.multiboot_validate import (  # noqa: E402
+from tools.armboot_validate import (  # noqa: E402
     MAX_MANIFEST_BYTES,
     validate_manifest_bytes,
     validate_manifest_file,
@@ -65,14 +65,14 @@ from tools.multiboot_validate import (  # noqa: E402
 
 class TestManifestConformance(unittest.TestCase):
     def test_reference_tablet_manifest_valid_level3(self) -> None:
-        res = validate_manifest_file(REPO_ROOT / "examples" / "multiboot-arm64-tablet.toml")
+        res = validate_manifest_file(REPO_ROOT / "examples" / "armboot-arm64-tablet.toml")
         self.assertTrue(res.valid, f"unexpected errors: {res.errors}")
         self.assertEqual(res.default_entry, "macos")
         self.assertEqual(res.backend, "sdam-v2")
         self.assertTrue(any("Level 3" in h for h in res.conformance_hints))
 
     def test_minimal_manifest_valid_level1(self) -> None:
-        res = validate_manifest_file(REPO_ROOT / "examples" / "multiboot-minimal.toml")
+        res = validate_manifest_file(REPO_ROOT / "examples" / "armboot-minimal.toml")
         self.assertTrue(res.valid, f"unexpected errors: {res.errors}")
         self.assertEqual(res.default_entry, "linux")
         self.assertEqual(res.backend, "uefi-nvram")
@@ -359,7 +359,7 @@ class TestSdamBootFlagV2(unittest.TestCase):
 
 
 # ===========================================================================
-# Suite C: Spec 02 Generic 64-byte Control Block (`OMBCv1`)
+# Suite C: Spec 02 Generic 64-byte Control Block (`OABCv1`)
 # ===========================================================================
 
 
@@ -500,8 +500,8 @@ class TestCliIntegration(unittest.TestCase):
         proc = subprocess.run(
             [
                 sys.executable,
-                str(REPO_ROOT / "tools" / "multiboot_validate.py"),
-                str(REPO_ROOT / "examples" / "multiboot-arm64-tablet.toml"),
+                str(REPO_ROOT / "tools" / "armboot_validate.py"),
+                str(REPO_ROOT / "examples" / "armboot-arm64-tablet.toml"),
                 "--json",
             ],
             capture_output=True,
