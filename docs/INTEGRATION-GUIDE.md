@@ -53,6 +53,10 @@ compiling standalone so you can diff against it.
 - [qualcomm-sdam-v2](../boards/qualcomm-sdam-v2/README.md) — PMIC SDAM 内的
   1 字节启动标志 + 1 字节守卫（任何 Qualcomm SPMI 平台只需注入单字节传输）。
 
+[Raspberry Pi CM5 / TypixDeck](../boards/raspberrypi-cm5/README.md)
+提供可选的 AArch64 UEFI 构建配置，通过启动卷上的 OABCv1 文件在
+Raspberry Pi OS 和 Ubuntu 之间切换。
+
 ## 2. 把两张 vtable 接入 `oab_picker_init()` (Wiring into oab_picker_init)
 
 **中文**：会话与全部支撑结构必须是静态存储且在 `oab_picker_init()` 之后不可

@@ -14,9 +14,11 @@ OpenArmBoot 定义了一套硬件无关、非侵入式、具备防无限重启�
 
 ## 界面预览
 
-**UEFI 图形启动选择器**（硬件无关 `OpenArmBootPkg`：HiDPI GOP 帧缓冲渲染 + 触控 / 音量键 / USB·Pogo 键盘多模态输入）
+**图形启动选择器**（`OpenArmBootPkg` 参考应用通过 GOP 绘制系统卡片、焦点高亮和倒计时。方向键切换，Enter 确认，Esc 打开选项）
 
 ![OpenArmBoot UEFI Boot Picker](docs/images/uefi-picker.png)
+
+[图形选项页](docs/images/graphical-options.png)提供返回、启动条目、文字模式、重启和关机等平台支持的操作。使用 `make graphical-preview` 可以在主机上生成两张预览图。 [图形示例与接口](edk2/OpenArmBootPkg/README.md#graphical-picker-example)
 
 **macOS 启动磁盘辅助面板**（`apps/macos-startup-disk/` SwiftUI 原生应用：经 `armbootctl --json` 契约执行 Dry-Run 预检 + 读回验证双写，对无守卫系统强制一次性切换）
 

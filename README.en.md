@@ -14,9 +14,11 @@ OpenArmBoot defines a non-invasive, declarative, anti-bootloop-protected multi-O
 
 ## UI Preview
 
-**UEFI graphical boot picker** (hardware-agnostic `OpenArmBootPkg`: HiDPI GOP framebuffer rendering + touchscreen / Volume keys / USB·Pogo keyboard multi-modal input)
+**Graphical boot picker** (`OpenArmBootPkg` reference app: GOP volume cards, focus and countdown. Use the arrow keys to move, Enter to confirm and Esc for Options.)
 
 ![OpenArmBoot UEFI Boot Picker](docs/images/uefi-picker.png)
+
+The [Options page](docs/images/graphical-options.png) exposes platform-supported actions. Run `make graphical-preview` to render both screens on the host. See the [graphical picker example](edk2/OpenArmBootPkg/README.md#graphical-picker-example).
 
 **macOS Startup Disk companion panel** (`apps/macos-startup-disk/` native SwiftUI app: dry-run preflight + read-back-verified double write via the `armbootctl --json` contract; one-shot-only switching for unguarded OSes)
 

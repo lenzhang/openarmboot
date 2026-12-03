@@ -9,6 +9,13 @@
 
 [Sources]
   OpenArmBootApp.c
+  Cm5Control.c
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiGraphicsOutputProtocolGuid
+  gEfiLoadedImageProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -34,5 +41,5 @@
 # The picker/core library TUs are freestanding (zero FP/SIMD); the app is
 # harmless here but keeps the whole module register-clean on AArch64.
 [BuildOptions]
-  AARCH64:*_*_GCC_*_CC_FLAGS = -mgeneral-regs-only
-  X64:*_*_GCC_*_CC_FLAGS = -mgeneral-regs-only
+  *_GCC_AARCH64_CC_FLAGS = -mgeneral-regs-only
+  *_GCC_X64_CC_FLAGS = -mgeneral-regs-only

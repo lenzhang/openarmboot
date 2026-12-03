@@ -132,6 +132,31 @@ class TestE2ELifecycle(unittest.TestCase):
                 return i
         return -1
 
+    def test_cm5_cli_and_picker_share_control_file(self) -> None:
+        self.need_sim()
+        state = self.tmp / "oabc.bin"
+        rc, control = self.ctl_esp(state, "next", "ubuntu")
+        self.assertEqual(rc, 0)
+        self.assertEqual(control["control"]["once"], "ubuntu")
+
+        first = self.sim("--cm5", "--state-file", str(state), "--timeout", "0")
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        lines = first.stdout.splitlines()
+        self.assertGreaterEqual(self.line_index(lines, "event=control_write"), 0)
+        self.assertIn("event=launch id=ubuntu", lines)
+        self.assertLess(
+            self.line_index(lines, "event=control_write"),
+            self.line_index(lines, "event=launch id=ubuntu"),
+        )
+
+        rc, control = self.ctl_esp(state, "status")
+        self.assertEqual(rc, 0)
+        self.assertEqual(control["control"]["once"], "none")
+        self.assertEqual(self.ctl_esp(state, "health-confirm")[0], 0)
+        second = self.sim("--cm5", "--state-file", str(state), "--timeout", "0")
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertIn("event=launch id=raspios", second.stdout.splitlines())
+
     # ---- 1. manifest schema gate ----------------------------------------
 
     def test_01_manifest_schema_gate(self) -> None:

@@ -19,7 +19,7 @@ UEFI platforms integrate by supplying two small vtables.
 ```text
 +---------------------------------------------------------------+
 |                    OpenArmBootApp (UEFI_APPLICATION)        |
-|   ConOut renderer (OAB_UI_OPS)   NVRAM OABCv1 (OAB_BACKEND)   |
+|   GOP/ConOut UI (OAB_UI_OPS)     NVRAM OABCv1 (OAB_BACKEND)   |
 +----------------------------------+----------------------------+
                                    |  vtables only
 +----------------------------------+----------------------------+
@@ -54,6 +54,39 @@ firmware and the host `make test` suite exercise byte-identical code and no
 The picker session itself is statically allocated, never moved, and driven
 by `oab_picker_feed()` (logical input events) plus `oab_picker_poll(now_ms)`
 from the platform's main loop.
+
+## Graphical picker example
+
+`OpenArmBootApp` opens the graphical picker when its manifest selects
+`OAB_PICKER_GRAPHICAL` and the console exposes a compatible GOP framebuffer.
+`OAB_PICKER_TEXT` selects the console UI. An unsupported pixel format or
+framebuffer layout also falls back to the console UI.
+
+The main row shows the resolved boot entries and an **Options** card. Use the
+arrow keys to move, Enter to confirm or Esc to open Options from a system card.
+The first navigation key stops automatic boot. The reference app offers **Boot
+entries**, **Text mode**, **Restart**, **Power off** and **Return**. Text mode
+applies to the current session. The options are selected by the platform, and
+the picker core still handles OS launches and boot policy.
+
+Run `make graphical-preview` from the repository root. It produces
+`build/picker.ppm` and `build/picker-options.ppm` with the same renderer used
+by the firmware. `make test-graphics` checks padded framebuffer bounds,
+Options navigation and the handoff to the picker.
+
+The renderer in `OpenArmBootGraphics.c` accepts packed RGBX and BGRX surfaces
+with explicit dimensions, byte length and stride. The Linux CM5 frontend uses
+the same renderer from its early framebuffer, through a separate adapter.
+The layout draws on the Piano project's centered volume row and separate
+Options page. It uses neutral geometric icons and an embedded ASCII font.
+
+The reference app can load local icons from `EFI/OpenArmBoot/icons/<entry-id>.rgba`
+on the ESP it launched from. Use `python3 tools/pack-picker-icon.py input.png
+<entry-id>.rgba` with Pillow to create a 96 × 96 straight-alpha icon. The CM5
+initramfs reads the same format from `/usr/share/openarmboot/icons`.
+The open-source preview and firmware build include neutral icons. A board image
+can import assets from its installed distributions when creating its initramfs.
+Set `boot.timeout_sec` in the manifest to choose the default countdown.
 
 ## Integrating on a generic EDK II platform
 

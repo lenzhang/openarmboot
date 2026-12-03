@@ -59,7 +59,8 @@ enum oab_picker_event {
     OAB_EVT_PREV,      /* Volume-Up / Left / Up / swipe-right */
     OAB_EVT_NEXT,      /* Volume-Down / Right / Down / swipe-left */
     OAB_EVT_CONFIRM,   /* Power short-press / Enter / Space / tap */
-    OAB_EVT_BACK       /* Esc / Backspace: toggle full diagnostic menu */
+    OAB_EVT_BACK,      /* Esc / Backspace: toggle full diagnostic menu */
+    OAB_EVT_PAUSE      /* stop the countdown without changing focus */
 };
 
 /* ---- Terminal results reported through oab_picker_poll() ---- */

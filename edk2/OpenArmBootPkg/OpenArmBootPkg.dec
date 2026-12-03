@@ -14,6 +14,7 @@
 
 [Includes]
   Include
+  ../../include
 
 [LibraryClasses]
   ##  @libraryclass  Freestanding OpenArmBoot core: OABCv1 64-byte control

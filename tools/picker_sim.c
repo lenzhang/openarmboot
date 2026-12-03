@@ -21,6 +21,8 @@
  *   5 = control read-back verification / control I/O failure (ERR_CONTROL_IO)
  */
 
+#define _POSIX_C_SOURCE 200809L
+
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -33,6 +35,7 @@
 #include "openarmboot/oabc_v1.h"
 
 #include "../edk2/OpenArmBootPkg/Include/Library/OpenArmBootPickerLib.h"
+#include "../boards/raspberrypi-cm5/oab_cm5_profile.h"
 
 /* ---- Simulator exit codes ---- */
 
@@ -308,9 +311,9 @@ static const struct oab_entry *entry_by_id(const char *id)
     if (id == 0) {
         return 0;
     }
-    for (i = 0u; i < G_ENTRY_COUNT; i++) {
-        if (strcmp(g_entries[i].id, id) == 0) {
-            return &g_entries[i];
+    for (i = 0u; i < g_manifest.entry_count; i++) {
+        if (strcmp(g_manifest.entries[i].id, id) == 0) {
+            return &g_manifest.entries[i];
         }
     }
     return 0;
@@ -320,6 +323,7 @@ static void print_usage(void)
 {
     fprintf(stderr,
             "Usage: picker-sim [options]\n"
+            "  --cm5                 select the Raspberry Pi CM5 profile (first option)\n"
             "  --backend esp-file --state-file PATH | --backend sdam [--mock-flag HEX] [--mock-guard HEX]\n"
             "  --default ID          manifest boot.default (default macos)\n"
             "  --auto ID             auto-boot ID at countdown expiry (= manifest boot.default override)\n"
@@ -463,12 +467,17 @@ int main(int argc, char **argv)
     enum oab_picker_result r;
     const char *script = NULL;
     int countdown_sec = -1;      /* <0 = use manifest boot.timeout_sec */
+    int first_arg = 1;
     int i;
 
     memset(&g_ctx, 0, sizeof(g_ctx));
     g_ctx.backend = BE_ESP_FILE; /* default: honest file-backed control */
 
-    for (i = 1; i < argc; i++) {
+    if (argc > 1 && strcmp(argv[1], "--cm5") == 0) {
+        g_manifest = oab_cm5_manifest;
+        first_arg = 2;
+    }
+    for (i = first_arg; i < argc; i++) {
         if (strcmp(argv[i], "--backend") == 0 && (i + 1 < argc)) {
             const char *b = argv[++i];
             if (strcmp(b, "esp-file") == 0) {
@@ -561,13 +570,13 @@ int main(int argc, char **argv)
 
     /* Keep the manifest control backend consistent with the chosen flavor. */
     if (g_ctx.backend == BE_SDAM) {
+        if (first_arg == 2) {
+            fprintf(stderr, "picker-sim: CM5 uses the esp-file backend\n");
+            return SIM_EXIT_USAGE;
+        }
         g_manifest.control.backend     = OAB_BACKEND_SDAM_V2;
         g_manifest.control.flag_offset = 0x49u;
         g_manifest.control.guard_offset = 0x4Au;
-    } else {
-        /* OABCv1 control flavor: manifest backend stays the generic NVRAM
-         * label (same convention as the host conformance suite). */
-        g_manifest.control.backend = OAB_BACKEND_UEFI_NVRAM;
     }
 
     if (oab_manifest_validate(&g_manifest) != OAB_MERR_OK) {

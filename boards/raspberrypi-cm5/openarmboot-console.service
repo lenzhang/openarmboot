@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenArmBoot menu on the TypixDeck console
+After=systemd-user-sessions.service plymouth-start.service
+Before=display-manager.service getty@tty1.service
+ConditionKernelCommandLine=!openarmboot.early=1
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/plymouth quit
+ExecStart=/usr/bin/openvt --console=1 --force --switch --wait -- /usr/local/libexec/openarmboot-cm5-console
+# VT 1 can remain allocated when it was already active at service start.
+SuccessExitStatus=8
+TimeoutStartSec=120
+
+[Install]
+WantedBy=graphical.target

@@ -9,6 +9,7 @@
 
 [Sources]
   OpenArmBootPickerLib.c
+  OpenArmBootGraphics.c
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -17,4 +18,4 @@
 # The picker is freestanding C11: zero libc, zero heap, zero FP/SIMD.
 # On AArch64 firmware builds it must never touch FP/NEON registers.
 [BuildOptions]
-  AARCH64:*_*_GCC_*_CC_FLAGS = -mgeneral-regs-only
+  *_GCC_AARCH64_CC_FLAGS = -mgeneral-regs-only

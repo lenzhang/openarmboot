@@ -13,3 +13,6 @@
 [Packages]
   MdePkg/MdePkg.dec
   OpenArmBootPkg/OpenArmBootPkg.dec
+
+[BuildOptions]
+  *_GCC_AARCH64_CC_FLAGS = -mgeneral-regs-only
