@@ -12,6 +12,13 @@ OpenArmBoot defines a non-invasive, declarative, anti-bootloop-protected multi-O
 
 ---
 
+## Device Ports
+
+| Device | On-device validation | Integration docs |
+| --- | --- | --- |
+| TypixDeck (Raspberry Pi CM5) | The built-in display and keyboard let you select Raspberry Pi OS or Ubuntu before either system mounts its root filesystem. Both systems booted from the same NVMe SSD. The picker defaults to Raspberry Pi OS after 30 seconds. | [TypixDeck integration guide](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen) |
+| Xiaomi Pad 8 Pro (`piano`, Snapdragon 8 Elite) | The UniXNU tablet reference implementation verified the firmware boot selector and a cold boot into macOS from internal storage. | [UniXNU device port](https://github.com/lenzhang/UniXNU-xiaomipad8pro) |
+
 ## UI Preview
 
 **Graphical boot picker** (`OpenArmBootPkg` reference app: GOP volume cards, focus and countdown. Use the arrow keys to move, Enter to confirm and Esc for Options.)
@@ -19,8 +26,6 @@ OpenArmBoot defines a non-invasive, declarative, anti-bootloop-protected multi-O
 ![OpenArmBoot UEFI Boot Picker](docs/images/uefi-picker.png)
 
 The [Options page](docs/images/graphical-options.png) exposes platform-supported actions. Run `make graphical-preview` to render both screens on the host. See the [graphical picker example](edk2/OpenArmBootPkg/README.md#graphical-picker-example).
-
-**TypixDeck (Raspberry Pi CM5)** lets you select Raspberry Pi OS or Ubuntu with the built-in display and keyboard before either system mounts its root filesystem. The picker defaults to Raspberry Pi OS after 30 seconds. See the [TypixDeck integration guide](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen).
 
 **macOS Startup Disk companion panel** (`apps/macos-startup-disk/` native SwiftUI app: dry-run preflight + read-back-verified double write via the `armbootctl --json` contract; one-shot-only switching for unguarded OSes)
 

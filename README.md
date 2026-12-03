@@ -12,6 +12,13 @@ OpenArmBoot 定义了一套硬件无关、非侵入式、具备防无限重启�
 
 ---
 
+## 已适配设备
+
+| 设备 | 实机验证范围 | 适配文档 |
+| --- | --- | --- |
+| TypixDeck（Raspberry Pi CM5） | 挂载系统根文件系统前，可通过内屏和内置键盘选择系统。已验证从同一块 NVMe SSD 启动 Raspberry Pi OS 和 Ubuntu。默认等待 30 秒后启动 Raspberry Pi OS。 | [TypixDeck 接入指南](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen) |
+| 小米平板 8 Pro（`piano`，Snapdragon 8 Elite） | UniXNU 平板参考实现已验证固件启动选择器，以及从内置存储冷启动 macOS。 | [UniXNU 设备适配](https://github.com/lenzhang/UniXNU-xiaomipad8pro) |
+
 ## 界面预览
 
 **图形启动选择器**（`OpenArmBootPkg` 参考应用通过 GOP 绘制系统卡片、焦点高亮和倒计时。方向键切换，Enter 确认，Esc 打开选项）
@@ -19,8 +26,6 @@ OpenArmBoot 定义了一套硬件无关、非侵入式、具备防无限重启�
 ![OpenArmBoot UEFI Boot Picker](docs/images/uefi-picker.png)
 
 [图形选项页](docs/images/graphical-options.png)提供返回、启动条目、文字模式、重启和关机等平台支持的操作。使用 `make graphical-preview` 可以在主机上生成两张预览图。 [图形示例与接口](edk2/OpenArmBootPkg/README.md#graphical-picker-example)
-
-**TypixDeck（Raspberry Pi CM5）**可在挂载系统根文件系统前，通过内屏和内置键盘选择 Raspberry Pi OS 或 Ubuntu。默认等待 30 秒后启动 Raspberry Pi OS。 [TypixDeck 接入指南](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen)
 
 **macOS 启动磁盘辅助面板**（`apps/macos-startup-disk/` SwiftUI 原生应用：经 `armbootctl --json` 契约执行 Dry-Run 预检 + 读回验证双写，对无守卫系统强制一次性切换）
 
