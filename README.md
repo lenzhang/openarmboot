@@ -20,6 +20,8 @@ OpenArmBoot 定义了一套硬件无关、非侵入式、具备防无限重启�
 
 [图形选项页](docs/images/graphical-options.png)提供返回、启动条目、文字模式、重启和关机等平台支持的操作。使用 `make graphical-preview` 可以在主机上生成两张预览图。 [图形示例与接口](edk2/OpenArmBootPkg/README.md#graphical-picker-example)
 
+**TypixDeck（Raspberry Pi CM5）**可在挂载系统根文件系统前，通过内屏和内置键盘选择 Raspberry Pi OS 或 Ubuntu。默认等待 30 秒后启动 Raspberry Pi OS。 [TypixDeck 接入指南](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen)
+
 **macOS 启动磁盘辅助面板**（`apps/macos-startup-disk/` SwiftUI 原生应用：经 `armbootctl --json` 契约执行 Dry-Run 预检 + 读回验证双写，对无守卫系统强制一次性切换）
 
 ![macOS Startup Disk companion panel](docs/images/startup-disk-macos.png)
