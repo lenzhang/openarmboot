@@ -16,7 +16,7 @@ OpenArmBoot 定义了一套硬件无关、非侵入式、具备防无限重启�
 
 | 设备 | 实机验证范围 | 适配文档 |
 | --- | --- | --- |
-| TypixDeck（Raspberry Pi CM5） | 挂载系统根文件系统前，可通过内屏和内置键盘选择系统。已验证从同一块 NVMe SSD 启动 Raspberry Pi OS 和 Ubuntu。默认等待 30 秒后启动 Raspberry Pi OS。 | [TypixDeck 接入指南](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen) |
+| TypixDeck（Raspberry Pi CM5） | 挂载系统根文件系统前，可通过内屏和内置键盘选择系统。已验证从同一块 NVMe SSD 启动 Raspberry Pi OS、Ubuntu 和 Omarchy Pi。默认等待 30 秒后启动 Raspberry Pi OS。 | [TypixDeck 接入指南](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen)、[Omarchy 小屏配置](boards/raspberrypi-cm5/omarchy/README.md) |
 | 小米平板 8 Pro（`piano`，Snapdragon 8 Elite） | UniXNU 平板参考实现已验证固件启动选择器，以及从内置存储冷启动 macOS。 | [UniXNU 设备适配](https://github.com/lenzhang/UniXNU-xiaomipad8pro) |
 
 ## 界面预览

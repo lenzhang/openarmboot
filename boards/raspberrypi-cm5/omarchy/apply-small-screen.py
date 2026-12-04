@@ -9,8 +9,8 @@ import re
 
 
 DISPLAY = """\
--- TypixDeck 1024×768 panel. At 1.28× it has an 800×600 logical desktop.
-hl.monitor({ output = "DPI-1", mode = "preferred", position = "auto", scale = 1.28 })
+-- TypixDeck 1024×768 panel. At 4/3× it has a 768×576 logical desktop.
+hl.monitor({ output = "DPI-1", mode = "preferred", position = "auto", scale = 4 / 3 })
 hl.env("GDK_SCALE", "1")
 hl.env("XCURSOR_SIZE", "32")
 hl.env("HYPRCURSOR_SIZE", "32")
@@ -49,6 +49,9 @@ def apply(config: Path) -> None:
         layout["right"].append({"id": "omarchy.monitor"})
     for clock in layout["center"]:
         clock["format"] = "HH:mm"
+    for item in layout["right"]:
+        if item["id"] == "omarchy.power":
+            item["showPercentage"] = True
 
     terminal = foot.read_text()
     terminal = re.sub(r"^(font=[^\r\n]*:size=)[0-9.]+", r"\g<1>12", terminal, flags=re.M)

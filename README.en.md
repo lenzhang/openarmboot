@@ -16,7 +16,7 @@ OpenArmBoot defines a non-invasive, declarative, anti-bootloop-protected multi-O
 
 | Device | On-device validation | Integration docs |
 | --- | --- | --- |
-| TypixDeck (Raspberry Pi CM5) | The built-in display and keyboard let you select Raspberry Pi OS or Ubuntu before either system mounts its root filesystem. Both systems booted from the same NVMe SSD. The picker defaults to Raspberry Pi OS after 30 seconds. | [TypixDeck integration guide](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen) |
+| TypixDeck (Raspberry Pi CM5) | The built-in display and keyboard let you select a system before it mounts its root filesystem. Raspberry Pi OS, Ubuntu and Omarchy Pi booted from the same NVMe SSD. The picker defaults to Raspberry Pi OS after 30 seconds. | [TypixDeck integration guide](boards/raspberrypi-cm5/README.md#built-in-typixdeck-screen), [Omarchy handheld profile](boards/raspberrypi-cm5/omarchy/README.md) |
 | Xiaomi Pad 8 Pro (`piano`, Snapdragon 8 Elite) | The UniXNU tablet reference implementation verified the firmware boot selector and a cold boot into macOS from internal storage. | [UniXNU device port](https://github.com/lenzhang/UniXNU-xiaomipad8pro) |
 
 ## UI Preview
