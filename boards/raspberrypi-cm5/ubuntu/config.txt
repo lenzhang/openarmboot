@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# TypixDeck CM5 boot configuration for the Ubuntu Desktop image builder
+[all]
+os_prefix=typix/
+cmdline=cmdline.txt
+arm_64bit=1
+arm_boost=1
+disable_splash=1
+disable_overscan=1
+disable_fw_kms_setup=1
+camera_auto_detect=1
+display_auto_detect=1
+max_framebuffers=2
+dtoverlay=vc4-kms-v3d
+
+[cm5]
+kernel=kernel-dwc2fix.img
+initramfs initramfs-dwc2fix followkernel
+dtoverlay=dwc2,dr_mode=host
+dtoverlay=nospi10
+dtoverlay=vc4-kms-dpi-3inch2-1024x768
+dtoverlay=gt911-touch-3inch2-1024x768
+enable_uart=0
+dtoverlay=pwm-backlight-3inch2-rp1
+dtparam=audio=on
+dtoverlay=i2c-fan,emc2301,i2c_csi_dsi0
+dtparam=cooling_fan=on
+dtparam=fan_temp0_speed=130
+dtparam=fan_temp1_speed=180
+dtparam=fan_temp2_speed=220
+dtparam=fan_temp3_speed=255
+dtoverlay=stc3117-gauge,i2c_csi_dsi0
+dtparam=pciex1_gen=2

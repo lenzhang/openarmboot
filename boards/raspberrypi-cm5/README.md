@@ -1,5 +1,8 @@
 # Raspberry Pi CM5 / TypixDeck
 
+For a clean standalone installation, see the
+[TypixDeck Ubuntu Desktop image builder](ubuntu/README.md).
+
 The CM5 profile runs as an AArch64 UEFI application. The chain is Raspberry
 Pi EEPROM → CM5-compatible UEFI firmware → OpenArmBoot → a Linux EFI loader.
 The stock Raspberry Pi bootloader does not run the OpenArmBoot EFI application
