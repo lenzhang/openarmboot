@@ -70,7 +70,11 @@ Raspberry Pi OS need separate validation under the UEFI boot chain.
 The early Linux frontend uses the TypixDeck kernel and an initramfs to drive the
 internal DPI display and keyboard. The picker runs before the installed systems
 mount their root filesystems. Choosing Raspberry Pi OS continues the existing
-boot. Choosing Ubuntu requests partition 3 from the Raspberry Pi bootloader.
+boot. Choosing Ubuntu requests boot target 3 on the original MBR layout.
+On the GPT layout, add `openarmboot.gpt=1` to the picker kernel command line.
+The Raspberry Pi bootloader then uses the order of EFI System partitions,
+so Ubuntu on partition 3 uses boot target 2. The
+[Omarchy profile](omarchy/README.md) can add a third boot target on GPT.
 
 The internal framebuffer displays the system cards and **Options**. Use the
 arrow keys and Enter, or select Raspberry Pi OS and Ubuntu directly with `1`

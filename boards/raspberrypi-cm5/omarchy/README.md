@@ -3,8 +3,8 @@
 The community [Omarchy Pi port](https://github.com/linyiru/omarchy-pi)
 brings Arch Linux ARM and Hyprland to Raspberry Pi 5. TypixDeck needs its
 RP1 DPI, touch, backlight and DWC2 configuration. The TypixDeck kernel
-builds Btrfs as a module. An Omarchy initramfs for that kernel must include
-Btrfs and the NVMe driver before it can mount the `@` root subvolume.
+builds Btrfs as a module. Include it in the Omarchy initramfs so the kernel
+can mount the `@` root subvolume on NVMe.
 
 ## Built-in screen
 

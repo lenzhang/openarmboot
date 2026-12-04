@@ -348,7 +348,7 @@ int main(int argc, char **argv)
                           LINUX_REBOOT_CMD_RESTART2, partition);
 #endif
         } else {
-            execl("/usr/bin/systemctl", "systemctl", "reboot", "--reboot-argument", partition, (char *)NULL);
+            execl("/usr/bin/systemctl", "systemctl", "reboot", "--reboot-argument=3", (char *)NULL);
         }
         perror("OpenArmBoot: could not request alternate OS boot");
         return 1;
