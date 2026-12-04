@@ -257,10 +257,17 @@ int main(int argc, char **argv)
 {
     struct termios saved;
     const bool early = argc >= 2 && strcmp(argv[1], "--early") == 0;
-    const bool omarchy = early && argc == 3 && strcmp(argv[2], "--omarchy") == 0;
+    bool omarchy = false;
+    bool gpt = false;
+    if (early) {
+        for (int i = 2; i < argc; ++i) {
+            if (strcmp(argv[i], "--omarchy") == 0) omarchy = true;
+            if (strcmp(argv[i], "--gpt") == 0) gpt = true;
+        }
+    }
     struct console console = { .early = early };
     struct oab_manifest manifest = oab_cm5_manifest;
-    if (!omarchy) --manifest.entry_count;
+    if (!gpt || !omarchy) --manifest.entry_count;
     struct oab_picker_session session;
     const struct oab_backend_ops backend = {
         .ctx = &console,
@@ -331,7 +338,8 @@ int main(int argc, char **argv)
         return 1;
     }
     if (console.selected != NULL && strcmp(console.selected->id, "raspios") != 0) {
-        const char *partition = strcmp(console.selected->id, "omarchy") == 0 ? "5" : "3";
+        /* On GPT the Pi EEPROM counts EFI System partitions in order. */
+        const char *partition = gpt && strcmp(console.selected->id, "ubuntu") == 0 ? "2" : "3";
         printf("  OpenArmBoot: starting %s...\n", console.selected->title);
         fflush(stdout);
         if (console.early) {

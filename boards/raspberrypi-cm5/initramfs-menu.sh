@@ -8,6 +8,9 @@ case "$cmdline" in
 esac
 set -- --early
 case "$cmdline" in
+    *" openarmboot.gpt=1 "*) set -- "$@" --gpt ;;
+esac
+case "$cmdline" in
     *" openarmboot.omarchy=1 "*) set -- "$@" --omarchy ;;
 esac
 

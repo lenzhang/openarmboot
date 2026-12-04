@@ -15,10 +15,12 @@ clock, network, audio and power controls in the top bar.
 
 ## NVMe boot menu
 
-The optional third entry expects the Omarchy boot filesystem on GPT
-partition 5. Once partition 5 boots independently, add
-`openarmboot.omarchy=1` to the Raspberry Pi OS OpenArmBoot kernel command
-line. The built-in keyboard can choose the third entry with `3` or the
-arrow keys and Enter. The menu still starts Raspberry Pi OS after 30 seconds.
+The GPT layout puts the Raspberry Pi OS, Ubuntu and Omarchy EFI System
+partitions at disk partitions 1, 3 and 5. The Pi EEPROM numbers those
+three boot targets 1, 2 and 3. Set `openarmboot.gpt=1` on the Raspberry Pi OS
+OpenArmBoot kernel command line to use those target numbers. Once Omarchy
+boots independently, also set `openarmboot.omarchy=1` to show it in the
+menu. Press `3` or use the arrow keys and Enter to boot it. The menu still
+starts Raspberry Pi OS after 30 seconds.
 
 TypixDeck desktop, touch and boot handoff require on-device verification.
