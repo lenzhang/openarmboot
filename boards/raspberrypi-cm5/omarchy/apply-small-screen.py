@@ -41,10 +41,12 @@ def apply(config: Path) -> None:
     visible = {
         "left": {"omarchy.menu", "omarchy.workspaces"},
         "center": {"omarchy.clock"},
-        "right": {"omarchy.network", "omarchy.audio", "omarchy.power"},
+        "right": {"omarchy.network", "omarchy.audio", "omarchy.monitor", "omarchy.power"},
     }
     for section, widgets in visible.items():
         layout[section] = [item for item in layout[section] if item["id"] in widgets]
+    if not any(item["id"] == "omarchy.monitor" for item in layout["right"]):
+        layout["right"].append({"id": "omarchy.monitor"})
     for clock in layout["center"]:
         clock["format"] = "HH:mm"
 

@@ -11,7 +11,7 @@ can mount the `@` root subvolume on NVMe.
 Run `python3 apply-small-screen.py` as the Omarchy owner on the Lua-based
 version. It sets the 1024×768 DPI output to an 800×600 logical workspace,
 enlarges the pointer and terminal text, and keeps the menu, workspaces,
-clock, network, audio and power controls in the top bar.
+clock, network, audio, brightness and power controls in the top bar.
 
 ## NVMe boot menu
 
