@@ -25,6 +25,18 @@ static const struct oab_entry oab_cm5_entries[] = {
         .persistent = true,
         .guard = OAB_GUARD_AUTO,
     },
+#ifdef OAB_CM5_LINUX_CONSOLE
+    {
+        .id = "omarchy",
+        .title = "Omarchy",
+        .type = OAB_ENTRY_LINUX,
+        .role = OAB_ROLE_PRIMARY,
+        .enabled = true,
+        .path = "config.txt",
+        .persistent = true,
+        .guard = OAB_GUARD_AUTO,
+    },
+#endif
 };
 
 static const struct oab_manifest oab_cm5_manifest = {

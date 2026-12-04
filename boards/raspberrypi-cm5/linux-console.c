@@ -21,7 +21,10 @@
 #endif
 
 #include "../../edk2/OpenArmBootPkg/Include/Library/OpenArmBootGraphics.h"
+#define OAB_CM5_LINUX_CONSOLE
 #include "oab_cm5_profile.h"
+
+#define CM5_ENTRY_COUNT (sizeof(oab_cm5_entries) / sizeof(oab_cm5_entries[0]))
 
 struct console {
     uint8_t control[OABC_V1_SIZE];
@@ -35,8 +38,8 @@ struct console {
     void *mapping;
     size_t mapping_size;
     int saved_kd_mode;
-    uint8_t icon_pixels[2][OAB_BOOT_ICON_BYTES];
-    struct oab_boot_icon icons[2];
+    uint8_t icon_pixels[CM5_ENTRY_COUNT][OAB_BOOT_ICON_BYTES];
+    struct oab_boot_icon icons[CM5_ENTRY_COUNT];
 #endif
 };
 
@@ -53,7 +56,7 @@ static void record_status(const struct console *console, const char *message)
     }
 }
 
-static void open_framebuffer(struct console *console)
+static void open_framebuffer(struct console *console, const struct oab_manifest *manifest)
 {
 #ifdef __linux__
     const char *tty = ttyname(STDIN_FILENO);
@@ -108,24 +111,25 @@ static void open_framebuffer(struct console *console)
     console->mapping = pixels;
     console->mapping_size = fixed.smem_len;
     console->graphical = true;
-    static const char *const ids[] = { "raspios", "ubuntu" };
     size_t count = 0;
-    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
+    for (size_t i = 0; i < manifest->entry_count; ++i) {
+        const char *id = manifest->entries[i].id;
         char path[64];
-        snprintf(path, sizeof(path), "/usr/share/openarmboot/icons/%s.rgba", ids[i]);
+        snprintf(path, sizeof(path), "/usr/share/openarmboot/icons/%s.rgba", id);
         FILE *file = fopen(path, "rb");
         if (file == NULL) continue;
         if (fread(console->icon_pixels[count], 1, OAB_BOOT_ICON_BYTES, file) == OAB_BOOT_ICON_BYTES &&
             fgetc(file) == EOF && !ferror(file)) {
-            console->icons[count] = (struct oab_boot_icon){ ids[i], console->icon_pixels[count] };
+            console->icons[count] = (struct oab_boot_icon){ id, console->icon_pixels[count] };
             ++count;
         }
         fclose(file);
     }
     oab_graphics_set_icons(&console->graphics, console->icons, count);
-    if (count == 2) record_status(console, "Loaded Raspberry Pi OS and Ubuntu distribution icons");
+    if (count != 0) record_status(console, "Loaded distribution icons");
 #else
     (void)console;
+    (void)manifest;
 #endif
 }
 
@@ -180,7 +184,7 @@ static void draw_frame(void *ctx, const struct oab_picker_view *view)
         printf("  %s %zu  %s\n", view->focus == i ? ">" : " ",
                i + 1u, view->entries[i]->title);
     }
-    printf("\n  1 / 2: choose     Arrows and Enter: choose\n");
+    printf("\n  1-%zu: choose     Arrows and Enter: choose\n", view->count);
     if (view->countdown_active) {
         printf("\n  Starting Raspberry Pi OS automatically...\n");
     }
@@ -236,7 +240,9 @@ static void handle_key(struct console *console, struct oab_picker_session *sessi
     if (byte >= '1' && (size_t)(byte - '1') < session->view.count &&
         (!console->graphical || !console->graphics.in_options)) {
         if (console->graphical) console->graphics.options_tile = false;
-        if ((size_t)(byte - '1') != session->view.focus) {
+        size_t steps = ((size_t)(byte - '1') + session->view.count - session->view.focus)
+                       % session->view.count;
+        for (; steps > 0; --steps) {
             oab_picker_feed(session, OAB_EVT_NEXT, stamp);
         }
         oab_picker_feed(session, OAB_EVT_CONFIRM, stamp);
@@ -250,7 +256,11 @@ static void handle_key(struct console *console, struct oab_picker_session *sessi
 int main(int argc, char **argv)
 {
     struct termios saved;
-    struct console console = { .early = argc == 2 && strcmp(argv[1], "--early") == 0 };
+    const bool early = argc >= 2 && strcmp(argv[1], "--early") == 0;
+    const bool omarchy = early && argc == 3 && strcmp(argv[2], "--omarchy") == 0;
+    struct console console = { .early = early };
+    struct oab_manifest manifest = oab_cm5_manifest;
+    if (!omarchy) --manifest.entry_count;
     struct oab_picker_session session;
     const struct oab_backend_ops backend = {
         .ctx = &console,
@@ -260,7 +270,7 @@ int main(int argc, char **argv)
     };
     const struct oab_ui_ops ui = { .ctx = &console, .draw_frame = draw_frame };
     const struct oab_picker_config config = {
-        .manifest = &oab_cm5_manifest,
+        .manifest = &manifest,
         .flavor = OAB_CTRL_FLAVOR_OABC_V1,
         .countdown_sec = -1,
     };
@@ -282,7 +292,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    open_framebuffer(&console);
+    open_framebuffer(&console, &manifest);
     if (oab_picker_init(&session, &config, &backend, &ui) == OAB_PICK_OK) {
         struct pollfd fd = { .fd = STDIN_FILENO, .events = POLLIN };
         uint32_t last_input = now_ms();
@@ -320,18 +330,19 @@ int main(int argc, char **argv)
         perror("OpenArmBoot: power action failed");
         return 1;
     }
-    if (console.selected != NULL && strcmp(console.selected->id, "ubuntu") == 0) {
-        printf("  OpenArmBoot: starting Ubuntu...\n");
+    if (console.selected != NULL && strcmp(console.selected->id, "raspios") != 0) {
+        const char *partition = strcmp(console.selected->id, "omarchy") == 0 ? "5" : "3";
+        printf("  OpenArmBoot: starting %s...\n", console.selected->title);
         fflush(stdout);
         if (console.early) {
 #ifdef __linux__
             (void)syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2,
-                          LINUX_REBOOT_CMD_RESTART2, "3");
+                          LINUX_REBOOT_CMD_RESTART2, partition);
 #endif
         } else {
-            execl("/usr/bin/systemctl", "systemctl", "reboot", "--reboot-argument=3", (char *)NULL);
+            execl("/usr/bin/systemctl", "systemctl", "reboot", "--reboot-argument", partition, (char *)NULL);
         }
-        perror("OpenArmBoot: could not request Ubuntu boot");
+        perror("OpenArmBoot: could not request alternate OS boot");
         return 1;
     }
     printf("  OpenArmBoot: continuing to Raspberry Pi OS...\n");
