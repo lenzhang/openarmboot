@@ -21,8 +21,15 @@ device. A NetworkManager profile copied from another installation can match
 the permanent Wi-Fi MAC address across interface names.
 
 Omarchy's [Qt 6.12 palette fix](https://github.com/omacom/omarchy/pull/14553)
-restores the bar and launcher on this older build. Omarchy 4.0.5 and later
-include the fix.
+restores the bar colors on this older build. Omarchy 4.0.5 and later include
+the fix. On the tested Quickshell build, setting `OverlayWindow.qml` to
+`visible: shown` with all four anchors enabled let the application launcher
+map at full size on the internal panel. Remove the content visibility binding
+that gates drawing on the old 1×1 window size when applying this adjustment.
+
+The internal audio device appears as TypixDeck UAC+CDC. Use matching
+`pipewire`, `libpipewire`, `pipewire-audio` and `pipewire-pulse` packages
+for the desktop volume controls and default audio output.
 
 ## NVMe boot menu
 
